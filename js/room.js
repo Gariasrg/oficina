@@ -3,6 +3,13 @@ import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { AUTO_SLOTS, DOOR, ROOMS, SOFA_SPOTS, TABLES, WATCH_SPOTS, facingVector } from "./layout.js";
 import { addDecor } from "./decor.js";
 import { applyMaps, basic, box, brushedMetal, carpetMaps, cyl, fabric, glassMaterial, mat, paintTexture, plasterMaps, rbox, sph, woodMaps } from "./materials.js";
+import { qualityTier } from "./stage.js";
+
+let photo = null;
+
+export function usePhotoSurfaces(set) {
+  photo = set;
+}
 
 export function resolveDesks(bots) {
   const placed = [];
@@ -100,6 +107,7 @@ export function createRoom(scene, bots) {
   addGlassPartition(scene);
   addCeilingLights(scene);
   addPictures(scene);
+  addSkyline(scene);
   addDecor(scene, obstacles, dynamics);
 
   anchors.push({ x: DOOR.x + 0.55, z: (DOOR.z0 + DOOR.z1) / 2 });
@@ -123,7 +131,7 @@ export function createRoom(scene, bots) {
     setWorking(ids) {
       for (const [id, desk] of desks) {
         const on = ids.has(id);
-        desk.screen.material.emissiveIntensity = on ? 1.7 : 0.12;
+        desk.screen.material.emissiveIntensity = on ? 0.85 : 0.18;
         desk.glow.visible = on;
       }
     },
@@ -144,8 +152,10 @@ export function createRoom(scene, bots) {
 function addFloor(scene, rect, maps, repeatX, repeatY) {
   const w = rect.x1 - rect.x0;
   const d = rect.z1 - rect.z0;
-  const material = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.92, metalness: 0.02, envMapIntensity: 0.3 });
-  applyMaps(material, maps, repeatX, repeatY, 0.55);
+  const material = photo?.wood
+    ? photoMaterial(photo.wood, repeatX, repeatY, { roughness: 0.78, metalness: 0.03, normal: 0.85, envMapIntensity: 0.35 })
+    : new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.92, metalness: 0.02, envMapIntensity: 0.3 });
+  if (!photo?.wood) applyMaps(material, maps, repeatX, repeatY, 0.55);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(rect.x0 + w / 2, 0.005, rect.z0 + d / 2);
@@ -209,8 +219,10 @@ function addDesk(scene, bot, desk) {
   group.position.set(desk.x, 0, desk.z);
   group.rotation.y = face.yaw;
   const s = desk.size === "small" ? 0.74 : 1;
-  const topMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.55, metalness: 0.04 });
-  applyMaps(topMat, woodMaps("#c4a06a", "#8d6844", 3), 1, 1, 0.45);
+  const topMat = photo?.wood
+    ? photoMaterial(photo.wood, 1.4, 0.9, { roughness: 0.48, metalness: 0.08, normal: 0.55, envMapIntensity: 0.4 })
+    : new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.55, metalness: 0.04 });
+  if (!photo?.wood) applyMaps(topMat, woodMaps("#c4a06a", "#8d6844", 3), 1, 1, 0.45);
   const top = new THREE.Mesh(rbox(1.32 * s, 0.05, 0.68 * s, 0.012, 2), topMat);
   top.position.y = 0.74;
   top.castShadow = true;
@@ -226,12 +238,15 @@ function addDesk(scene, bot, desk) {
   group.add(top);
 
   const accent = bot.appearance?.body?.accent || "#7EB6FF";
+  const screenTex = monitorTexture(accent);
   const screenMat = new THREE.MeshStandardMaterial({
-    color: "#0e1824",
-    emissive: new THREE.Color(accent),
-    emissiveIntensity: 0.15,
-    roughness: 0.18,
-    metalness: 0.08,
+    color: "#d7e2ee",
+    map: screenTex,
+    emissive: new THREE.Color("#d7e2ee"),
+    emissiveMap: screenTex,
+    emissiveIntensity: 0.22,
+    roughness: 0.28,
+    metalness: 0.04,
   });
   const screen = new THREE.Mesh(box(0.46 * s, 0.28 * s, 0.012), screenMat);
   screen.position.set(0, 1.08, -0.04 * s);
@@ -258,7 +273,13 @@ function addDesk(scene, bot, desk) {
     new THREE.Vector3(0.12 * s, 0.77, -0.2 * s),
   ]);
   const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.007, 5, false), mat("#1a1d22", { roughness: 0.55 }));
-  group.add(keys, mouse, cable);
+  const mug = new THREE.Group();
+  mug.position.set(-0.42 * s, 0.8, -0.08 * s);
+  mug.add(new THREE.Mesh(cyl(0.035, 0.032, 0.07, 12), mat("#f4f1ea", { roughness: 0.4, metalness: 0.05 })));
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.006, 6, 10), mat("#f4f1ea", { roughness: 0.4 }));
+  handle.position.x = 0.04;
+  mug.add(handle);
+  group.add(keys, mouse, cable, mug);
 
   const plaque = new THREE.Mesh(box(0.72 * s, 0.22 * s, 0.03), mat("#F3E6C8", { roughness: 0.6, flat: false }));
   plaque.position.set(0, 1.28, -0.2 * s);
@@ -388,7 +409,9 @@ function addDomino(group) {
 function addSofa(scene, obstacles) {
   const g = new THREE.Group();
   g.position.set(4.55, 0, 14.55);
-  const cloth = fabric("#8c3d3d");
+  const cloth = photo?.leather
+    ? photoMaterial(photo.leather, 2, 1.2, { color: "#7a3a34", roughness: 0.7, metalness: 0.04, normal: 0.6 })
+    : fabric("#8c3d3d");
   const base = new THREE.Mesh(rbox(2.4, 0.28, 0.7, 0.04, 2), cloth);
   base.position.y = 0.32;
   const back = new THREE.Mesh(rbox(2.4, 0.5, 0.16, 0.03, 2), cloth);
@@ -553,17 +576,39 @@ function addWindow(scene) {
 }
 
 function addCeilingLights(scene) {
-  const housingMat = mat("#2a3036", { metalness: 0.5, roughness: 0.38 });
-  const panelMat = mat("#fff6e4", { emissive: "#ffe7c2", emissiveIntensity: 0.7, roughness: 0.32 });
+  const housingMat = mat("#2a3036", { metalness: 0.55, roughness: 0.35 });
+  const panelMat = mat("#fff3d4", { emissive: "#ffd9a0", emissiveIntensity: 1.15, roughness: 0.28 });
+  const warm = qualityTier() === "high";
   for (const [x, z, w] of [[3.4, 3.2, 0.95], [12.4, 3.5, 1.35], [17.6, 3.7, 1.15], [8.2, 11.7, 1.2], [16.4, 12.15, 1.05]]) {
     const g = new THREE.Group();
-    g.position.set(x, 2.16, z);
-    const panel = new THREE.Mesh(rbox(w, 0.045, 0.26, 0.01, 1), panelMat);
-    const housing = new THREE.Mesh(box(w + 0.06, 0.018, 0.32), housingMat);
-    housing.position.y = 0.028;
+    g.position.set(x, 2.28, z);
+    const panel = new THREE.Mesh(rbox(w, 0.04, 0.22, 0.008, 1), panelMat);
+    const housing = new THREE.Mesh(box(w + 0.05, 0.016, 0.28), housingMat);
+    housing.position.y = 0.026;
     g.add(panel, housing);
     scene.add(g);
+    if (warm) {
+      const bulb = new THREE.PointLight(0xffd2a4, 0.55, 4.2, 2);
+      bulb.position.set(x, 2.05, z);
+      scene.add(bulb);
+    }
   }
+}
+
+function addSkyline(scene) {
+  const city = new THREE.Mesh(
+    new THREE.PlaneGeometry(42, 16),
+    new THREE.MeshBasicMaterial({ map: cityBackdrop(), side: THREE.DoubleSide }),
+  );
+  city.position.set(11, 7.2, -2.4);
+  scene.add(city);
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(48, 8),
+    mat("#6d7378", { roughness: 0.9, metalness: 0.05 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(11, -0.02, -3.2);
+  scene.add(ground);
 }
 
 function addPictures(scene) {
@@ -652,6 +697,75 @@ function contactShadow(scene, x, z, rx, rz) {
   shadow.position.set(x, 0.021, z);
   shadow.renderOrder = 1;
   scene.add(shadow);
+}
+
+function photoMaterial(set, repeatX, repeatY, opts = {}) {
+  const material = new THREE.MeshStandardMaterial({
+    color: opts.color || "#ffffff",
+    roughness: opts.roughness ?? 0.85,
+    metalness: opts.metalness ?? 0.04,
+    envMapIntensity: opts.envMapIntensity ?? 0.4,
+    side: opts.side || THREE.FrontSide,
+    transparent: Boolean(opts.transparent),
+    opacity: opts.opacity ?? 1,
+  });
+  const diff = set.diff.clone();
+  const nor = set.nor.clone();
+  const rough = set.rough.clone();
+  for (const tex of [diff, nor, rough]) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.needsUpdate = true;
+  }
+  material.map = diff;
+  material.normalMap = nor;
+  material.roughnessMap = rough;
+  material.normalScale = new THREE.Vector2(opts.normal ?? 0.6, opts.normal ?? 0.6);
+  return material;
+}
+
+let monitorMap = null;
+
+function monitorTexture(accent) {
+  if (monitorMap) return monitorMap;
+  monitorMap = paintTexture(256, 160, (ctx, w, h) => {
+    ctx.fillStyle = "#101820";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = accent;
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(16, 18, 150, 78);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#e7eef6";
+    ctx.fillRect(18, 108, 90, 8);
+    ctx.fillRect(18, 124, 140, 6);
+    ctx.fillStyle = "#8fb4d4";
+    ctx.fillRect(176, 22, 62, 36);
+    ctx.fillRect(176, 66, 62, 18);
+  });
+  return monitorMap;
+}
+
+function cityBackdrop() {
+  return paintTexture(768, 320, (ctx, w, h) => {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#8eaccc");
+    sky.addColorStop(0.55, "#c5d3e0");
+    sky.addColorStop(1, "#9aa3aa");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 28; i += 1) {
+      const bw = 18 + (i % 5) * 10;
+      const bh = 40 + ((i * 37) % 140);
+      const x = (i * 27) % (w - bw);
+      ctx.fillStyle = i % 3 === 0 ? "#2c343c" : "#3d4650";
+      ctx.fillRect(x, h - bh - 20, bw, bh);
+      ctx.fillStyle = "rgba(255, 214, 150, 0.35)";
+      for (let y = h - bh; y < h - 28; y += 8) {
+        for (let wx = x + 3; wx < x + bw - 3; wx += 6) ctx.fillRect(wx, y, 2, 3);
+      }
+    }
+  });
 }
 
 function cssLabel(text, className, x, y, z) {
@@ -781,6 +895,17 @@ const plasterByTint = new Map();
 let sharedTrim = null;
 
 function plasterMaterial(fade, tint) {
+  if (photo?.plaster) {
+    return photoMaterial(photo.plaster, fade ? 5 : 2.2, fade ? 1.4 : 1.3, {
+      color: "#f3efe8",
+      roughness: 0.94,
+      metalness: 0.01,
+      normal: 0.7,
+      envMapIntensity: 0.2,
+      transparent: fade,
+      side: fade ? THREE.DoubleSide : THREE.FrontSide,
+    });
+  }
   if (!fade && plasterByTint.has(tint)) return plasterByTint.get(tint);
   const material = new THREE.MeshStandardMaterial({
     color: tint,
@@ -813,7 +938,9 @@ function trimMaterial(fade) {
 
 function officeChair() {
   const chair = new THREE.Group();
-  const cloth = fabric("#3d4c59");
+  const cloth = photo?.leather
+    ? photoMaterial(photo.leather, 1.6, 1.6, { color: "#2c3642", roughness: 0.68, metalness: 0.06, normal: 0.75, envMapIntensity: 0.35 })
+    : fabric("#3d4c59");
   const metal = brushedMetal("#8e969e");
   const seat = new THREE.Mesh(rbox(0.4, 0.07, 0.4, 0.02, 2), cloth);
   seat.position.y = 0.46;

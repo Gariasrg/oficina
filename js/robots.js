@@ -237,49 +237,57 @@ function bodySpec(shape) {
 }
 
 function makeBody(spec, colors) {
-  const bodyMat = mat(colors.body, { metalness: spec.kind === "box" ? 0.28 : 0.18, roughness: 0.55 });
-  let frontZ = spec.bodyD / 2;
+  const group = new THREE.Group();
+  const shell = mat(colors.body, { metalness: 0.82, roughness: 0.28 });
+  const dark = mat("#12151a", { metalness: 0.7, roughness: 0.4 });
+  const trim = mat(colors.accent, { metalness: 0.88, roughness: 0.2 });
+  const edge = mat(colors.detail, { metalness: 0.75, roughness: 0.3 });
   if (spec.kind === "sphere") {
-    const sphere = mesh(sph(0.5, 16, 12), bodyMat, true);
-    sphere.scale.set(spec.bodyW, spec.bodyH, spec.bodyD);
-    return sphere;
-  }
-  if (spec.kind === "taper") {
-    const pod = mesh(cyl(spec.bodyW * 0.42, spec.bodyW * 0.3, spec.bodyH, 12), bodyMat, true);
-    frontZ = spec.bodyW * 0.42;
-    return pod;
-  }
-  if (spec.kind === "barrel") {
-    const group = new THREE.Group();
-    const barrel = mesh(cyl(spec.bodyW / 2, spec.bodyW / 2, spec.bodyH, 14), bodyMat, true);
-    group.add(barrel);
-    const band = mesh(cyl(spec.bodyW / 2 + 0.015, spec.bodyW / 2 + 0.015, 0.06, 14), mat(colors.accent, { metalness: 0.35, roughness: 0.45, flat: false }), false);
-    group.add(band);
-    const band2 = band.clone();
-    band2.position.y = spec.bodyH * 0.28;
-    const band3 = band.clone();
-    band3.position.y = -spec.bodyH * 0.28;
-    group.add(band2, band3);
-    return group;
-  }
-  const crate = mesh(rbox(spec.bodyW, spec.bodyH, spec.bodyD, 0.035, 2), bodyMat, true);
-  const seam = mesh(box(spec.bodyW * 0.72, 0.012, 0.01), mat(colors.detail, { metalness: 0.45, roughness: 0.4 }), false);
-  seam.position.set(0, spec.bodyH * 0.08, spec.bodyD / 2 + 0.004);
-  crate.add(seam);
-  if (spec.bodyW > 0.5 && spec.bodyH < 0.55) {
-    const dial = mesh(cyl(0.07, 0.07, 0.02, 12), mat(colors.detail, { metalness: 0.7, roughness: 0.3, flat: false }), false);
-    dial.rotation.x = Math.PI / 2;
-    dial.position.set(0.02, -0.04, spec.bodyD / 2 + 0.012);
-    const needle = mesh(box(0.01, 0.045, 0.01), mat("#F4F1EA", { metalness: 0.4 }), false);
-    needle.position.set(0.02, 0.01, spec.bodyD / 2 + 0.02);
-    crate.add(dial, needle);
-    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const edge = mesh(box(0.025, spec.bodyH * 0.96, 0.025), mat(colors.detail, { metalness: 0.65, roughness: 0.35, flat: false }), false);
-      edge.position.set(x * spec.bodyW * 0.48, 0, y * spec.bodyD * 0.48);
-      crate.add(edge);
+    const core = mesh(sph(0.5, 28, 20), shell, true);
+    core.scale.set(spec.bodyW, spec.bodyH, spec.bodyD);
+    group.add(core);
+  } else if (spec.kind === "taper") {
+    group.add(mesh(cyl(spec.bodyW * 0.48, spec.bodyW * 0.28, spec.bodyH, 20), shell, true));
+  } else if (spec.kind === "barrel") {
+    group.add(mesh(cyl(spec.bodyW / 2, spec.bodyW / 2, spec.bodyH, 24), shell, true));
+    for (const y of [-0.28, 0, 0.28]) {
+      const band = mesh(cyl(spec.bodyW / 2 + 0.012, spec.bodyW / 2 + 0.012, 0.035, 24), trim, false);
+      band.position.y = spec.bodyH * y;
+      group.add(band);
+    }
+  } else {
+    const chest = mesh(rbox(spec.bodyW, spec.bodyH * 0.58, spec.bodyD, 0.028, 3), shell, true);
+    chest.position.y = spec.bodyH * 0.14;
+    const gut = mesh(rbox(spec.bodyW * 0.84, spec.bodyH * 0.3, spec.bodyD * 0.9, 0.018, 2), dark, true);
+    gut.position.y = -spec.bodyH * 0.3;
+    group.add(chest, gut);
+    if (spec.bodyW > 0.48 && spec.bodyH < 0.56) {
+      const dial = mesh(cyl(0.07, 0.07, 0.02, 16), edge, false);
+      dial.rotation.x = Math.PI / 2;
+      dial.position.set(0.02, -0.04, spec.bodyD / 2 + 0.02);
+      group.add(dial);
     }
   }
-  return crate;
+  const plate = mesh(rbox(spec.bodyW * 0.62, spec.bodyH * 0.34, 0.018, 0.006, 1), trim, false);
+  plate.position.set(0, spec.bodyH * 0.08, spec.bodyD * 0.5 + 0.01);
+  const seam = mesh(box(spec.bodyW * 0.7, 0.008, 0.012), dark, false);
+  seam.position.set(0, -spec.bodyH * 0.08, spec.bodyD * 0.5 + 0.012);
+  group.add(plate, seam);
+  for (const side of [-1, 1]) {
+    const panel = mesh(rbox(0.02, spec.bodyH * 0.55, spec.bodyD * 0.55, 0.004, 1), edge, false);
+    panel.position.set(side * spec.bodyW * 0.48, 0.02, 0);
+    group.add(panel);
+    for (const y of [-0.12, 0.08]) {
+      const bolt = mesh(cyl(0.01, 0.01, 0.012, 8), dark, false);
+      bolt.rotation.z = Math.PI / 2;
+      bolt.position.set(side * spec.bodyW * 0.5, spec.bodyH * y, spec.bodyD * 0.2);
+      group.add(bolt);
+    }
+  }
+  const vent = mesh(box(spec.bodyW * 0.28, spec.bodyH * 0.16, 0.012), dark, false);
+  vent.position.set(0, -spec.bodyH * 0.22, -spec.bodyD * 0.5 - 0.004);
+  group.add(vent);
+  return group;
 }
 
 function makeLeg(spec, colors, out) {
@@ -287,17 +295,28 @@ function makeLeg(spec, colors, out) {
   const shinLen = spec.leg * 0.5;
   const pivot = new THREE.Group();
   pivot.position.x = out * spec.bodyW * 0.22;
-  const thigh = mesh(cyl(0.055, 0.048, thighLen, 14), mat(colors.body, { metalness: 0.22, roughness: 0.48 }), true);
+  const shell = mat(colors.body, { metalness: 0.8, roughness: 0.3 });
+  const trim = mat(colors.accent, { metalness: 0.86, roughness: 0.22 });
+  const dark = mat(colors.detail, { metalness: 0.7, roughness: 0.35 });
+  const thigh = mesh(cyl(0.058, 0.05, thighLen, 16), shell, true);
   thigh.position.y = -thighLen / 2;
+  const plate = mesh(box(0.03, thighLen * 0.7, 0.012), trim, false);
+  plate.position.set(out * 0.04, -thighLen / 2, 0.045);
   const knee = new THREE.Group();
   knee.position.y = -thighLen;
-  const shin = mesh(cyl(0.046, 0.038, shinLen, 14), mat(colors.accent, { metalness: 0.4, roughness: 0.4 }), true);
+  const ring = mesh(new THREE.TorusGeometry(0.045, 0.01, 8, 16), trim, false);
+  ring.rotation.y = Math.PI / 2;
+  const shin = mesh(cyl(0.048, 0.038, shinLen, 16), shell, true);
   shin.position.y = -shinLen / 2;
-  const foot = mesh(rbox(0.1, 0.045, 0.16, 0.012, 1), mat(colors.detail, { metalness: 0.45, roughness: 0.4 }), true);
-  foot.position.set(0, -shinLen + 0.02, 0.03);
-  knee.add(shin, foot);
-  const cap = mesh(sph(0.04, 8, 6), mat(colors.detail, { metalness: 0.55, roughness: 0.35, flat: false }), false);
-  pivot.add(thigh, knee, cap);
+  const piston = mesh(cyl(0.01, 0.01, shinLen * 0.62, 8), dark, false);
+  piston.position.set(out * 0.045, -shinLen * 0.45, 0.02);
+  const foot = mesh(rbox(0.11, 0.05, 0.18, 0.012, 2), dark, true);
+  foot.position.set(0, -shinLen + 0.02, 0.04);
+  const sole = mesh(rbox(0.1, 0.016, 0.17, 0.004, 1), mat("#1a1c20", { roughness: 0.7, metalness: 0.2 }), false);
+  sole.position.set(0, -shinLen - 0.01, 0.04);
+  knee.add(ring, shin, piston, foot, sole);
+  const cap = mesh(sph(0.046, 14, 10), trim, false);
+  pivot.add(thigh, plate, knee, cap);
   return { pivot, knee, foot };
 }
 
@@ -305,17 +324,29 @@ function makeArm(spec, colors, out) {
   const upper = spec.arm * 0.48;
   const fore = spec.arm * 0.46;
   const pivot = new THREE.Group();
-  const upperMesh = mesh(cyl(0.046, 0.04, upper, 14), mat(colors.body, { metalness: 0.22, roughness: 0.48 }), true);
+  const shell = mat(colors.body, { metalness: 0.8, roughness: 0.3 });
+  const trim = mat(colors.accent, { metalness: 0.86, roughness: 0.22 });
+  const dark = mat(colors.detail, { metalness: 0.72, roughness: 0.34 });
+  const upperMesh = mesh(cyl(0.048, 0.04, upper, 16), shell, true);
   upperMesh.position.y = -upper / 2;
   const elbow = new THREE.Group();
   elbow.position.y = -upper;
-  const foreMesh = mesh(cyl(0.038, 0.032, fore, 14), mat(colors.accent, { metalness: 0.42, roughness: 0.38 }), true);
+  const ring = mesh(new THREE.TorusGeometry(0.038, 0.008, 8, 14), trim, false);
+  ring.rotation.y = Math.PI / 2;
+  const foreMesh = mesh(cyl(0.038, 0.03, fore, 16), trim, true);
   foreMesh.position.y = -fore / 2;
+  const piston = mesh(cyl(0.008, 0.008, fore * 0.55, 8), dark, false);
+  piston.position.set(out * 0.03, -fore * 0.45, 0.015);
   const hand = new THREE.Group();
   hand.position.y = -fore;
-  const palm = mesh(sph(0.042, 8, 6), mat(colors.detail, { metalness: 0.45, roughness: 0.4, flat: false }), false);
+  const palm = mesh(rbox(0.05, 0.04, 0.06, 0.01, 1), dark, false);
+  for (const x of [-0.016, 0, 0.016]) {
+    const finger = mesh(rbox(0.012, 0.028, 0.014, 0.003, 1), shell, false);
+    finger.position.set(x, -0.03, 0.012);
+    hand.add(finger);
+  }
   hand.add(palm);
-  elbow.add(foreMesh, hand);
+  elbow.add(ring, foreMesh, piston, hand);
   pivot.add(upperMesh, elbow);
   pivot.rotation.z = out * 0.18;
   return { pivot, elbow, hand, out, side: out };
@@ -357,10 +388,10 @@ function makeHead(app) {
 
   switch (shape) {
     case "oval-screen": {
-      const shell = mesh(sph(0.2, 16, 12), mat(color, { metalness: 0.48, roughness: 0.32 }), true);
+      const shell = mesh(sph(0.2, 28, 20), mat(color, { metalness: 0.78, roughness: 0.26 }), true);
       shell.scale.set(0.9, 1.26, 0.84);
       group.add(shell);
-      const screen = mesh(sph(0.15, 14, 10), mat(app.head.screenColor || "#0C1524", { metalness: 0.08, roughness: 0.25, emissive: "#152033", emissiveIntensity: 0.45, flat: false }), false);
+      const screen = mesh(sph(0.15, 20, 14), mat(app.head.screenColor || "#0C1524", { metalness: 0.15, roughness: 0.18, emissive: "#152033", emissiveIntensity: 0.7 }), false);
       screen.scale.set(0.78, 0.95, 0.4);
       screen.position.set(0, -0.005, 0.09);
       group.add(screen);
@@ -380,8 +411,8 @@ function makeHead(app) {
       break;
     }
     case "square-screen": {
-      group.add(mesh(box(0.36, 0.32, 0.28), mat(color, { metalness: 0.32, roughness: 0.48 }), true));
-      const screen = mesh(box(0.26, 0.18, 0.018), mat(app.head.screenColor || "#141A20", { emissive: "#102028", emissiveIntensity: 0.5, roughness: 0.28, flat: false }), false);
+      group.add(mesh(rbox(0.36, 0.32, 0.28, 0.03, 3), mat(color, { metalness: 0.74, roughness: 0.3 }), true));
+      const screen = mesh(box(0.26, 0.18, 0.012), mat(app.head.screenColor || "#141A20", { emissive: "#9fdfff", emissiveIntensity: 0.65, roughness: 0.2, metalness: 0.1 }), false);
       screen.position.set(0, 0.015, 0.15);
       group.add(screen);
       addSmile(group, -0.035, 0.168, "#7EE7F7");

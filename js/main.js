@@ -4,11 +4,12 @@ import { ACCESSORY_TYPES, BODY_SHAPES, EMBLEM_TYPES, EYE_STYLES, GAMES, HEAD_SHA
 import { BOUNDS } from "./layout.js";
 import { createNav } from "./nav.js";
 import { createRobot } from "./robots.js";
-import { createRoom } from "./room.js";
+import { createRoom, usePhotoSurfaces } from "./room.js";
 import { foldHistory, relayCredentials } from "./envelope.js";
 import { startNtfyRelay } from "./ntfy-live.js";
 import { createSim } from "./sim.js";
 import { createStage, pixelCap } from "./stage.js";
+import { loadOfficeLook } from "./surfaces.js";
 import { createUI } from "./ui.js";
 
 const viewport = document.querySelector("#viewport");
@@ -41,7 +42,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.78;
+renderer.toneMappingExposure = 0.92;
 renderer.domElement.id = "stage";
 viewport.appendChild(renderer.domElement);
 const stage = createStage(scene, camera, renderer);
@@ -82,6 +83,12 @@ async function boot() {
     scene.add(robot.root);
     robots.set(bot.id, robot);
   }
+  const lookPack = await loadOfficeLook(renderer).catch((error) => {
+    console.warn(error);
+    return null;
+  });
+  if (lookPack?.environment) stage.setEnvironment(lookPack.environment);
+  if (lookPack) usePhotoSurfaces(lookPack);
   const room = createRoom(scene, bots);
   roomApi = room;
   const nav = createNav(room.obstacles, BOUNDS, 0.42);

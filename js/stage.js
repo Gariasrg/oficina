@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
@@ -20,17 +19,13 @@ export function pixelCap() {
 
 export function createStage(scene, camera, renderer) {
   const tier = qualityTier();
-  scene.background = new THREE.Color("#8ea0b0");
-  scene.environmentIntensity = 0.28;
+  scene.background = new THREE.Color("#7f92a4");
+  scene.environmentIntensity = 0.85;
 
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  pmrem.dispose();
-
-  const hemi = new THREE.HemisphereLight(0xfff4e6, 0x4a3c34, 0.16);
+  const hemi = new THREE.HemisphereLight(0xdfe7ef, 0x3a322c, 0.22);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff1e2, 1.7);
+  const sun = new THREE.DirectionalLight(0xfff4e4, 2.4);
   sun.position.set(14, 22, 11);
   sun.castShadow = true;
   const shadowSize = tier === "high" ? 2048 : 1024;
@@ -41,7 +36,7 @@ export function createStage(scene, camera, renderer) {
   sun.target.position.set(11, 0, 7.5);
   scene.add(sun, sun.target);
 
-  const windowLight = new THREE.DirectionalLight(0xd5e6ff, 0.42);
+  const windowLight = new THREE.DirectionalLight(0xd7e6ff, 0.85);
   windowLight.position.set(6.2, 7.5, -2.5);
   windowLight.target.position.set(11, 0.4, 8);
   if (tier === "high") {
@@ -75,6 +70,11 @@ export function createStage(scene, camera, renderer) {
   return {
     tier,
     composer,
+    setEnvironment(texture) {
+      if (!texture) return;
+      scene.environment = texture;
+      scene.environmentIntensity = 0.85;
+    },
     resize(width, height) {
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(width, height);
