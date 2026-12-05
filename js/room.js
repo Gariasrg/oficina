@@ -105,7 +105,6 @@ export function createRoom(scene, bots) {
   addWatchStools(scene);
   addWhiteboard(scene);
   addGlassPartition(scene);
-  addCeilingLights(scene);
   addPictures(scene);
   addSkyline(scene);
   addDecor(scene, obstacles, dynamics);
@@ -280,12 +279,13 @@ function addDesk(scene, bot, desk) {
   handle.position.x = 0.04;
   mug.add(handle);
   group.add(keys, mouse, cable, mug);
+  addDeskLamp(group, s);
 
-  const plaque = new THREE.Mesh(box(0.72 * s, 0.22 * s, 0.03), mat("#F3E6C8", { roughness: 0.6, flat: false }));
-  plaque.position.set(0, 1.28, -0.2 * s);
+  const plaque = new THREE.Mesh(box(0.4 * s, 0.055 * s, 0.012), mat("#F3E6C8", { roughness: 0.6 }));
+  plaque.position.set(0, 1.08 + 0.2 * s, -0.02 * s);
   plaque.rotation.y = Math.PI;
   group.add(plaque);
-  const label = cssLabel("", "plate", 0, 1.22, -0.22 * s);
+  const label = cssLabel("", "plate", 0, 1.08 + 0.2 * s, -0.02 * s);
   label.element.dataset.bot = bot.id;
   label.element.querySelector("strong").textContent = bot.name;
   label.element.querySelector("em").textContent = bot.role;
@@ -575,24 +575,28 @@ function addWindow(scene) {
   scene.add(group);
 }
 
-function addCeilingLights(scene) {
-  const housingMat = mat("#2a3036", { metalness: 0.55, roughness: 0.35 });
-  const panelMat = mat("#fff3d4", { emissive: "#ffd9a0", emissiveIntensity: 1.15, roughness: 0.28 });
-  const warm = qualityTier() === "high";
-  for (const [x, z, w] of [[3.4, 3.2, 0.95], [12.4, 3.5, 1.35], [17.6, 3.7, 1.15], [8.2, 11.7, 1.2], [16.4, 12.15, 1.05]]) {
-    const g = new THREE.Group();
-    g.position.set(x, 2.28, z);
-    const panel = new THREE.Mesh(rbox(w, 0.04, 0.22, 0.008, 1), panelMat);
-    const housing = new THREE.Mesh(box(w + 0.05, 0.016, 0.28), housingMat);
-    housing.position.y = 0.026;
-    g.add(panel, housing);
-    scene.add(g);
-    if (warm) {
-      const bulb = new THREE.PointLight(0xffd2a4, 0.55, 4.2, 2);
-      bulb.position.set(x, 2.05, z);
-      scene.add(bulb);
-    }
+function addDeskLamp(group, s) {
+  const lamp = new THREE.Group();
+  lamp.position.set(0.42 * s, 0.775, 0.18 * s);
+  const metal = brushedMetal("#3c434c");
+  const base = new THREE.Mesh(cyl(0.055, 0.06, 0.016, 16), metal);
+  const stem = new THREE.Mesh(cyl(0.007, 0.007, 0.28, 8), metal);
+  stem.position.y = 0.15;
+  const arm = new THREE.Mesh(cyl(0.006, 0.006, 0.14, 8), metal);
+  arm.rotation.z = Math.PI / 2;
+  arm.position.set(-0.05, 0.28, 0);
+  const shade = new THREE.Mesh(
+    cyl(0.075, 0.042, 0.055, 16),
+    mat("#f4e2c0", { emissive: "#ffd7a2", emissiveIntensity: 0.9, roughness: 0.42 }),
+  );
+  shade.position.set(-0.1, 0.26, 0);
+  lamp.add(base, stem, arm, shade);
+  if (qualityTier() === "high") {
+    const bulb = new THREE.PointLight(0xffd2a4, 0.38, 2.4, 2);
+    bulb.position.set(-0.1, 0.22, 0);
+    lamp.add(bulb);
   }
+  group.add(lamp);
 }
 
 function addSkyline(scene) {
@@ -612,10 +616,10 @@ function addSkyline(scene) {
 }
 
 function addPictures(scene) {
-  addPicture(scene, 0.64, 1.55, 2.35, Math.PI / 2, "#c4784a");
-  addPicture(scene, 0.64, 1.4, 11.15, Math.PI / 2, "#3d6e8a");
-  addPicture(scene, 15.05, 1.5, 0.66, 0, "#8a5a34");
-  addPicture(scene, 19.45, 1.38, 0.66, 0, "#2f6f4e");
+  addPicture(scene, 0.51, 1.55, 2.35, Math.PI / 2, "#c4784a");
+  addPicture(scene, 0.51, 1.4, 11.15, Math.PI / 2, "#3d6e8a");
+  addPicture(scene, 15.05, 1.5, 0.51, 0, "#8a5a34");
+  addPicture(scene, 19.45, 1.38, 0.51, 0, "#2f6f4e");
 }
 
 function addPicture(scene, x, y, z, rotY, color) {
@@ -991,7 +995,7 @@ function keyboardTexture() {
 
 function addWhiteboard(scene) {
   const board = new THREE.Group();
-  board.position.set(16.4, 1.32, 0.62);
+  board.position.set(16.4, 1.32, 0.51);
   const frame = new THREE.Mesh(rbox(1.7, 0.95, 0.04, 0.01, 1), brushedMetal("#d5d8dc"));
   const face = new THREE.Mesh(
     new THREE.PlaneGeometry(1.52, 0.78),

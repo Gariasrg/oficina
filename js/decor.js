@@ -17,7 +17,7 @@ export function addDecor(scene, obstacles, dynamics) {
 
 function addStarCorner(scene, obstacles, movers) {
   const rack = new THREE.Group();
-  rack.position.set(1.55, 1.28, 0.82);
+  rack.position.set(1.55, 1.28, 0.52);
   rack.add(mesh(box(0.62, 0.08, 0.06), mat("#2C3138", { metalness: 0.45, roughness: 0.4 }), false));
   const blade = cyl(0.034, 0.034, 0.78, 12);
   [
@@ -40,7 +40,7 @@ function addStarCorner(scene, obstacles, movers) {
   scene.add(rack);
 
   const port = new THREE.Group();
-  port.position.set(3.35, 1.62, 0.82);
+  port.position.set(3.35, 1.55, 0.53);
   port.scale.setScalar(1.15);
   port.add(mesh(new THREE.TorusGeometry(0.34, 0.045, 8, 18), mat("#8E99A4", { metalness: 0.6, roughness: 0.35, flat: false }), false));
   const stars = paintTexture(128, 128, (ctx) => {
@@ -58,7 +58,7 @@ function addStarCorner(scene, obstacles, movers) {
   scene.add(port);
 
   const shelf = new THREE.Group();
-  shelf.position.set(2.35, 0.98, 0.72);
+  shelf.position.set(2.35, 0.98, 0.62);
   shelf.add(mesh(box(0.7, 0.06, 0.28), mat("#6B4A32", { roughness: 0.75 }), false));
   shelf.add(starfighter());
   scene.add(shelf);
@@ -80,7 +80,7 @@ function addStarCorner(scene, obstacles, movers) {
 
 function starfighter() {
   const craft = new THREE.Group();
-  craft.position.set(0, 0.16, 0);
+  craft.position.set(0, 0.055, 0);
   craft.scale.setScalar(0.72);
   const hullMat = mat("#D5D8DE", { metalness: 0.45, roughness: 0.4, flat: false });
   const hull = mesh(box(0.16, 0.06, 0.42), hullMat, false);
@@ -132,7 +132,7 @@ function astromech() {
 
 function addGreenCorner(scene, obstacles, movers) {
   const door = new THREE.Group();
-  door.position.set(0.55, 0.72, 12.35);
+  door.position.set(0.52, 0.72, 12.35);
   door.rotation.y = Math.PI / 2;
   const frameDisk = mesh(cyl(0.48, 0.48, 0.06, 20), mat("#6B4A32", { roughness: 0.8 }), false);
   const leaf = mesh(cyl(0.4, 0.4, 0.08, 20), mat("#2F6B3A", { roughness: 0.72 }), true);
@@ -145,7 +145,7 @@ function addGreenCorner(scene, obstacles, movers) {
   scene.add(door);
 
   const frame = new THREE.Group();
-  frame.position.set(0.55, 1.55, 10.55);
+  frame.position.set(0.51, 1.55, 10.55);
   frame.rotation.y = Math.PI / 2;
   frame.add(mesh(box(0.7, 0.5, 0.04), mat("#5C3A22", { roughness: 0.75 }), false));
   const map = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshBasicMaterial({ map: fantasyMap(), side: THREE.DoubleSide }));
@@ -187,9 +187,9 @@ function addGreenCorner(scene, obstacles, movers) {
 
 function addNeonCorner(scene, movers) {
   const left = neonSign(0.62, 0.28, "#FF4FA3", 0);
-  left.position.set(10.1, 1.78, 0.56);
+  left.position.set(10.1, 1.78, 0.52);
   const right = neonSign(0.5, 0.34, "#39E1FF", 1.7);
-  right.position.set(13.15, 1.72, 0.56);
+  right.position.set(13.15, 1.72, 0.52);
   scene.add(left, right);
   movers.push((_dt, elapsed) => {
     left.userData.ink.opacity = 0.55 + 0.45 * (Math.sin(elapsed * 7.5) > 0.85 ? 0.35 : 1);
@@ -197,20 +197,29 @@ function addNeonCorner(scene, movers) {
   });
 
   const window = rainyWindow();
-  window.position.set(17.4, 1.28, 0.56);
+  window.position.set(17.4, 1.28, 0.52);
   scene.add(window);
   movers.push((_dt, elapsed) => {
     window.userData.rain.offset.y = (elapsed * 0.55) % 1;
   });
 
+  const stand = new THREE.Group();
+  stand.position.set(17.9, 0, 7.45);
+  const foot = mesh(cyl(0.22, 0.26, 0.06, 16), mat("#3a342c", { roughness: 0.7 }), true);
+  foot.position.y = 0.03;
+  const pole = mesh(cyl(0.028, 0.032, 1.35, 10), mat("#2c3138", { metalness: 0.55, roughness: 0.35 }), true);
+  pole.position.y = 0.72;
+  const cradle = mesh(box(0.62, 0.03, 0.28), mat("#2c3138", { metalness: 0.5, roughness: 0.4 }), true);
+  cradle.position.y = 1.4;
+  stand.add(foot, pole, cradle);
   const car = flyer();
-  car.position.set(17.9, 1.95, 7.45);
-  car.scale.setScalar(1.7);
-  scene.add(car);
+  car.position.y = 1.48;
+  car.scale.setScalar(1.35);
+  stand.add(car);
+  scene.add(stand);
   movers.push((_dt, elapsed) => {
-    car.position.y = 1.95 + Math.sin(elapsed * 0.8) * 0.07;
-    car.position.x = 17.9 + Math.sin(elapsed * 0.22) * 0.18;
-    car.rotation.y = -0.4 + Math.sin(elapsed * 0.22) * 0.08;
+    car.position.y = 1.48 + Math.sin(elapsed * 1.4) * 0.012;
+    car.rotation.y = -0.35 + Math.sin(elapsed * 0.4) * 0.04;
   });
 
   const hazeMat = basic("#FF4FA3", { transparent: true, opacity: 0.09, depthWrite: false });
