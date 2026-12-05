@@ -1,0 +1,14 @@
+{
+  "name": "Oficina de Gabriel",
+  "short_name": "Oficina",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#c5d3df",
+  "theme_color": "#17325c",
+  "lang": "es",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

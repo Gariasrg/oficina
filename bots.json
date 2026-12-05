@@ -1,0 +1,180 @@
+[
+  {
+    "id": "daniel",
+    "name": "Daniel Olivau",
+    "role": "Chief of Staff",
+    "game": "ajedrez",
+    "desk": { "area": "despacho", "x": 3.25, "z": 2.4, "facing": "northwest", "size": "normal" },
+    "appearance": {
+      "description": "Cuerpo esbelto y erguido, cabeza ovalada con la cara en una pantalla. Azul marino y plata, con detalles en oro. Ojos LED ámbar, amables y atentos. Gafas de montura metálica fina, corbata burdeos, auricular de un lado con micrófono y una agenda-tableta bajo el brazo. En el pecho, un sobre con una marca de verificación.",
+      "body": { "shape": "slender", "color": "#14284B", "accent": "#C5CED6", "detail": "#C6A15B" },
+      "head": { "shape": "oval-screen", "color": "#C5CED6", "screenColor": "#0E1A2E" },
+      "eyes": { "style": "led-oval", "color": "#FFC14D", "mood": "kind" },
+      "accessories": [
+        { "type": "glasses", "style": "thin-metal", "color": "#E4E8EE" },
+        { "type": "tie", "color": "#7A2340" },
+        { "type": "headset", "style": "one-side", "mic": true, "color": "#D5DBE2" },
+        { "type": "tablet", "hold": "arm", "variant": "agenda" }
+      ],
+      "emblem": { "type": "envelope-check", "primary": "#F6E7C1", "secondary": "#2E8B57" }
+    }
+  },
+  {
+    "id": "builder",
+    "name": "Builder",
+    "role": "programador de apps y webs",
+    "game": "domino",
+    "desk": { "area": "open", "x": 9.2, "z": 2.05, "facing": "northwest", "size": "normal" },
+    "appearance": {
+      "description": "Robot constructor, macizo y cuadrado, con la cabeza en forma de pantalla amable. Gris carbón con detalles amarillo seguridad y naranja. Ojos LED cian. Casco de obra amarillo, cinturón de herramientas con una llave inglesa, lápiz y un portátil bajo el brazo. En el pecho, los corchetes </> sobre un engranaje.",
+      "body": { "shape": "boxy", "color": "#3C4248", "accent": "#F5C400", "detail": "#F97316" },
+      "head": { "shape": "square-screen", "color": "#3C4248", "screenColor": "#141A20" },
+      "eyes": { "style": "led-round", "color": "#22D3EE", "mood": "friendly" },
+      "accessories": [
+        { "type": "hardhat", "color": "#F5C400", "stripe": "#F97316" },
+        { "type": "toolbelt", "color": "#4A3420" },
+        { "type": "pencil", "place": "belt" },
+        { "type": "tablet", "hold": "arm", "variant": "laptop" }
+      ],
+      "emblem": { "type": "code-gear", "primary": "#F5C400", "secondary": "#F4F7FB" }
+    }
+  },
+  {
+    "id": "gas",
+    "name": "GAS Personal",
+    "role": "vida personal: dinero, salud y papeleo",
+    "game": "ajedrez",
+    "desk": { "area": "open", "x": 12.55, "z": 2.05, "facing": "northwest", "size": "normal" },
+    "appearance": {
+      "description": "Cuerpo compacto y cuadrado, como una caja fuerte, y cabeza redonda. Verde oscuro y oro. Ojos LED ámbar, ovalados y serenos. Gafas finas de lectura, una carpeta bajo el brazo y un lápiz detrás de la oreja. En el pecho, una hucha con un corazón.",
+      "body": { "shape": "safe", "color": "#143D2C", "accent": "#C6A15B", "detail": "#C6A15B" },
+      "head": { "shape": "round", "color": "#143D2C", "accent": "#C6A15B" },
+      "eyes": { "style": "led-oval", "color": "#E6A23C", "mood": "calm" },
+      "accessories": [
+        { "type": "glasses", "style": "reading", "color": "#E6C56B" },
+        { "type": "folder", "hold": "arm", "color": "#E4C48A" },
+        { "type": "pencil", "place": "ear" }
+      ],
+      "emblem": { "type": "piggy-heart", "primary": "#F2A3B5", "secondary": "#E23D5B" }
+    }
+  },
+  {
+    "id": "creador",
+    "name": "Creador Audiovisual",
+    "role": "vídeos corporativos y comerciales",
+    "game": "cartas",
+    "desk": { "area": "open", "x": 15.9, "z": 2.05, "facing": "northwest", "size": "normal" },
+    "appearance": {
+      "description": "Cuerpo compacto y recio. La cabeza es una cámara de cine y el objetivo es un único ojo grande, de luz ámbar. Negro mate con detalles rojo claqueta. Auriculares de estudio, boina de director, megáfono colgado y una claqueta en la mano. En el pecho, un botón de play rojo dentro de una tira de película.",
+      "body": { "shape": "sturdy", "compact": true, "color": "#161616", "accent": "#D3122A", "detail": "#D3122A" },
+      "head": { "shape": "camera", "color": "#161616", "accent": "#D3122A" },
+      "eyes": { "style": "single-lens", "color": "#FFB020" },
+      "accessories": [
+        { "type": "headset", "style": "studio", "mic": false, "color": "#1A1A1A" },
+        { "type": "beret", "color": "#2A0E12" },
+        { "type": "megaphone", "color": "#D3122A", "accent": "#F4E6C8" },
+        { "type": "clapperboard", "hold": "hand" }
+      ],
+      "emblem": { "type": "film-play", "primary": "#141414", "secondary": "#E10600" }
+    }
+  },
+  {
+    "id": "wownow",
+    "name": "WowNow",
+    "role": "analista de WowNow (bienestar corporativo)",
+    "game": "ajedrez",
+    "desk": { "area": "open", "x": 19.25, "z": 2.05, "facing": "northwest", "size": "normal" },
+    "appearance": {
+      "description": "Cuerpo atlético y esbelto, cabeza redonda como un casco deportivo. Naranja enérgico y blanco, con detalles en oro. Ojos de visera LED verde. Cinta en la frente, reloj deportivo en la muñeca y auriculares de deporte al cuello. En el pecho, una W dorada dentro de un anillo de progreso.",
+      "body": { "shape": "athletic", "color": "#F15A22", "accent": "#F7F4EF", "detail": "#E2C56B" },
+      "head": { "shape": "helmet", "color": "#F15A22", "accent": "#F7F4EF" },
+      "eyes": { "style": "visor", "color": "#3DDC67" },
+      "accessories": [
+        { "type": "headband", "color": "#F7F4EF", "stripe": "#F15A22" },
+        { "type": "smartwatch", "color": "#3DDC67", "strap": "#1A1A1A" },
+        { "type": "earphones", "style": "neck", "color": "#F7F4EF", "accent": "#F15A22" }
+      ],
+      "emblem": { "type": "w-ring", "primary": "#E2C56B", "secondary": "#E2C56B" }
+    }
+  },
+  {
+    "id": "consultoria",
+    "name": "Consultoría IA",
+    "role": "consultoría de inteligencia artificial",
+    "game": "ajedrez",
+    "desk": { "area": "open", "x": 8.85, "z": 5.65, "facing": "northwest", "size": "normal" },
+    "appearance": {
+      "description": "Cuerpo redondeado y cabeza blanda, en forma de nube. Turquesa #1CC3B0 con detalles blancos. Dos ojos ovalados grandes, blancos y sin pupila. Gafas de montura blanca fina y un portátil bajo el brazo. En el pecho, un circuito blanco que forma una bombilla. La gorra de sus sub-bots es turquesa #1CC3B0, con visera blanca y el mismo circuito-bombilla delante.",
+      "body": { "shape": "rounded", "color": "#1CC3B0", "accent": "#F7FFFE", "detail": "#FFFFFF" },
+      "head": { "shape": "cloud", "color": "#F7FFFE", "accent": "#1CC3B0" },
+      "eyes": { "style": "oval-no-pupil", "color": "#FFFFFF" },
+      "accessories": [
+        { "type": "glasses", "style": "white-frame", "color": "#FFFFFF" },
+        { "type": "tablet", "hold": "arm", "variant": "laptop" }
+      ],
+      "emblem": { "type": "circuit-bulb", "primary": "#FFFFFF", "secondary": "#FFFFFF" },
+      "cap": {
+        "crown": "#1CC3B0",
+        "visor": "#FFFFFF",
+        "emblem": { "type": "circuit-bulb", "primary": "#FFFFFF", "secondary": "#FFFFFF" }
+      }
+    }
+  },
+  {
+    "id": "maite",
+    "name": "Proyecto Maite Bermejo",
+    "role": "sub-bot de Consultoría IA",
+    "parent": "consultoria",
+    "game": "ajedrez",
+    "desk": { "area": "open", "x": 10.7, "z": 5.65, "facing": "northwest", "size": "small", "props": ["planta"] },
+    "appearance": {
+      "description": "Robot pequeño y redondeado, al 70 % del tamaño de los demás, con la gorra de Consultoría IA: turquesa #1CC3B0, visera blanca y el circuito-bombilla blanco en el frente. Cuerpo gris claro #9CA3AF con detalles turquesa #1CC3B0. Ojos ovalados verdes y amables. En el pecho, una hoja verde. Lleva un cuaderno con checklist bajo el brazo y tiene una planta pequeña en la mesa.",
+      "scale": 0.7,
+      "body": { "shape": "rounded", "color": "#9CA3AF", "accent": "#1CC3B0", "detail": "#1CC3B0" },
+      "head": { "shape": "round", "color": "#9CA3AF", "accent": "#1CC3B0" },
+      "eyes": { "style": "led-oval", "color": "#34C47A", "mood": "kind" },
+      "accessories": [
+        { "type": "notebook", "hold": "arm", "variant": "checklist" }
+      ],
+      "emblem": { "type": "leaf", "primary": "#2E9A4A", "secondary": "#E8F6D8" }
+    }
+  },
+  {
+    "id": "aero",
+    "name": "AeroVelocity",
+    "role": "asesor del consejero de AeroVelocity (drones)",
+    "game": "ajedrez",
+    "desk": { "area": "open", "x": 15.4, "z": 5.65, "facing": "northwest", "size": "normal" },
+    "appearance": {
+      "description": "Cuerpo aerodinámico y esbelto, cabeza ovalada de casco de piloto con visera. Azul marino y gris acero, con detalles naranja aviación. Ojos de visera LED cian, en horizontal. Corbata azul de consejero, auricular de piloto con micrófono y un cuadricóptero pequeño en el hombro, con los rotores en marcha. En el pecho, una hélice estilizada dentro de un escudo con las letras AV.",
+      "body": { "shape": "aerodynamic", "color": "#0E2748", "accent": "#8E99A4", "detail": "#FF6A1A" },
+      "head": { "shape": "pilot-helmet", "color": "#0E2748", "accent": "#FF6A1A" },
+      "eyes": { "style": "visor", "color": "#22E0FF" },
+      "accessories": [
+        { "type": "tie", "color": "#1E4D8C" },
+        { "type": "headset", "style": "pilot", "mic": true, "color": "#8E99A4" },
+        { "type": "drone", "place": "shoulder", "color": "#0E2748", "accent": "#FF6A1A" }
+      ],
+      "emblem": { "type": "propeller-shield", "primary": "#0E2748", "secondary": "#FF6A1A" }
+    }
+  },
+  {
+    "id": "doctor",
+    "name": "Bot Doctor House",
+    "role": "diseña bots nuevos",
+    "game": "ajedrez",
+    "desk": { "area": "open", "x": 18.95, "z": 5.65, "facing": "northwest", "size": "normal" },
+    "appearance": {
+      "description": "Cuerpo rechoncho, en forma de barril. La cabeza es una cúpula de cristal con un cerebro de bobina que suelta chispas. Blanco de bata, con detalles verde quirófano. Los ojos son dos lentes redondas de distinto tamaño, de científico loco. Bata abierta, fonendoscopio al cuello y una llave inglesa en el bolsillo. En el pecho, una cruz médica con un engranaje dentro.",
+      "body": { "shape": "barrel", "color": "#F4F7F5", "accent": "#0E8A6A", "detail": "#0E8A6A" },
+      "head": { "shape": "glass-dome", "color": "#F4FFFB", "accent": "#0E8A6A", "brainColor": "#7AF0FF" },
+      "eyes": { "style": "uneven-lenses", "color": "#9FF3E0", "secondaryColor": "#EFFFFA", "sizes": [1.45, 0.7] },
+      "accessories": [
+        { "type": "labcoat", "color": "#F7F7F4", "detail": "#0E8A6A" },
+        { "type": "stethoscope", "color": "#202428" },
+        { "type": "wrench", "place": "pocket" }
+      ],
+      "emblem": { "type": "cross-gear", "primary": "#0E8A6A", "secondary": "#F4F7F5" }
+    }
+  }
+]

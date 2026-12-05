@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Oficina" />
+    <meta name="theme-color" content="#17325c" />
+    <title>Oficina de Gabriel</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="css/office.css" />
+  </head>
+  <body>
+    <div id="viewport"></div>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Despacho virtual</p>
+        <h1>Oficina de Gabriel</h1>
+        <p class="hint">Clic en un robot para ver su ficha. Arrastra para moverte y usa la rueda para acercarte.</p>
+      </div>
+      <div class="top-actions">
+        <p class="legend"><span class="dot work"></span> Trabajando <span class="dot idle"></span> En descanso</p>
+        <button id="demo-toggle" type="button">Modo demo</button>
+      </div>
+    </header>
+    <p id="demo-banner">Modo demo: entran y salen del trabajo solos, sin escribir en state.json.</p>
+    <aside id="panel" hidden aria-hidden="true">
+      <button id="panel-close" type="button" aria-label="Cerrar">×</button>
+      <p id="p-status" class="eyebrow" data-status="idle">En descanso</p>
+      <h2 id="p-name">—</h2>
+      <p id="p-role"></p>
+      <p id="p-parent" class="parent" hidden></p>
+      <dl>
+        <div>
+          <dt>Ahora mismo</dt>
+          <dd id="p-now">—</dd>
+        </div>
+        <div>
+          <dt>Tarea actual</dt>
+          <dd id="p-task">Sin tarea</dd>
+        </div>
+        <div>
+          <dt>Origen</dt>
+          <dd id="p-source">—</dd>
+        </div>
+        <div>
+          <dt>Última actualización</dt>
+          <dd id="p-updated">—</dd>
+        </div>
+      </dl>
+      <p id="p-desc"></p>
+    </aside>
+    <section id="roster" aria-label="Quién está trabajando">
+      <div class="roster-bar">
+        <p id="roster-summary">El equipo</p>
+        <button id="roster-toggle" type="button">Ver descanso</button>
+      </div>
+      <ul id="roster-list"></ul>
+    </section>
+    <p id="toast" class="toast" hidden></p>
+    <p id="boot-error" class="toast" hidden></p>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/build/three.module.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
