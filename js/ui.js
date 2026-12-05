@@ -25,7 +25,11 @@ export function createUI({ demo }) {
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") close();
   });
-  if (demo) document.body.classList.add("is-demo");
+  if (demo) {
+    document.body.classList.add("is-demo");
+    const banner = document.querySelector("#demo-banner");
+    if (banner) banner.hidden = false;
+  }
   document.querySelector("#roster-toggle")?.addEventListener("click", () => {
     const list = document.querySelector("#roster-list");
     if (!list || !latestSim) return;

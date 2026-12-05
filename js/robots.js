@@ -8,7 +8,7 @@ const TAU = Math.PI * 2;
 
 export function createRobot(bot, parentBot) {
   const app = bot.appearance || {};
-  const presence = 1.42;
+  const presence = 1.62;
   const scale = (bot.parent ? 0.7 : 1) * presence;
   const spec = bodySpec(app.body?.shape || "boxy");
   if (app.body?.compact) {
@@ -26,8 +26,8 @@ export function createRobot(bot, parentBot) {
   root.name = bot.id;
   root.scale.setScalar(scale);
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.32, 18),
-    new THREE.MeshBasicMaterial({ color: "#1b140f", transparent: true, opacity: 0.16, depthWrite: false }),
+    new THREE.CircleGeometry(0.4, 20),
+    new THREE.MeshBasicMaterial({ color: "#1a120e", transparent: true, opacity: 0.46, depthWrite: false }),
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.025;
@@ -135,7 +135,7 @@ export function updateRobot(robot, dt, t, pose) {
   torso.rotation.z = walk * Math.sin(phase) * 0.045 + breath * 0.012 * (1 - walk);
   hips.rotation.y = walk * Math.sin(phase) * 0.05;
 
-  const sitHip = Math.min(spec.leg * 0.72, 0.52 / robot.scale);
+  const sitHip = Math.min(spec.leg * 0.78, 0.6 / robot.scale);
   hips.position.y = spec.leg + (sitHip - spec.leg) * sit;
   const swing = Math.sin(phase);
   legs.L.pivot.rotation.x = -1.25 * sit + swing * 0.62 * walk;

@@ -14,15 +14,15 @@ import { createUI } from "./ui.js";
 const viewport = document.querySelector("#viewport");
 const scene = new THREE.Scene();
 
-const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 160);
+const camera = new THREE.PerspectiveCamera(36, 1, 0.15, 90);
 const HOME_AZIMUTH = Math.PI / 4;
-const HOME_ELEVATION = Math.atan2(12.4, 18.67);
-const HOME_LOOK = new THREE.Vector3(10.9, 0.2, 7.35);
-const ORBIT_RADIUS = Math.hypot(12.4, 18.67);
+const HOME_ELEVATION = (20 * Math.PI) / 180;
+const HOME_LOOK = new THREE.Vector3(10.6, 0.75, 7.1);
+const ORBIT_RADIUS = 17.6;
 const MIN_ELEVATION = (10 * Math.PI) / 180;
 const MAX_ELEVATION = (88 * Math.PI) / 180;
-const MIN_ZOOM = 0.48;
-const MAX_ZOOM = 2.5;
+const MIN_ZOOM = 0.36;
+const MAX_ZOOM = 2.15;
 let azimuth = HOME_AZIMUTH;
 let elevation = HOME_ELEVATION;
 let zoom = 1;
@@ -41,7 +41,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.78;
 renderer.domElement.id = "stage";
 viewport.appendChild(renderer.domElement);
 const stage = createStage(scene, camera, renderer);
@@ -128,10 +128,14 @@ async function boot() {
           y: rect.top + ((1 - vector.y) / 2) * rect.height,
         };
       },
-      setView(nextAzimuth, elevationDeg, nextZoom = 1) {
+      setView(nextAzimuth, elevationDeg, nextZoom = 1, lookAt) {
         azimuth = azimuthTo = nextAzimuth;
         elevation = elevationTo = (elevationDeg * Math.PI) / 180;
         zoom = zoomTo = nextZoom;
+        if (lookAt) {
+          look.set(lookAt.x, lookAt.y ?? 0.9, lookAt.z);
+          lookTo.copy(look);
+        }
         applyFrustum();
         placeCamera();
         roomApi?.updateCutaway(camera.position, 1);
@@ -162,8 +166,10 @@ async function boot() {
       ring.position.z = actor.z;
       ring.scale.setScalar(robots.get(selected).scale);
     } else ring.visible = false;
+    document.body.classList.toggle("is-close", zoom < 0.78);
     stage.render();
     labels.render(scene, camera);
+    resolveLabels();
     requestAnimationFrame(frame);
   };
   resize();
@@ -203,6 +209,7 @@ function bindPointer(robots, sim) {
   viewport.addEventListener("pointermove", (event) => {
     const hit = project(event, robots);
     viewport.classList.toggle("pointing", Boolean(hit));
+    markHotPlate(hit);
     const finger = fingers.get(event.pointerId);
     if (!finger) return;
     const dx = event.clientX - finger.x;
@@ -228,6 +235,7 @@ function bindPointer(robots, sim) {
   viewport.addEventListener("click", (event) => {
     if (moved > 8) return;
     const hit = project(event, robots);
+    markHotPlate(hit);
     if (!hit) {
       ring.visible = false;
       ui.close();
@@ -269,12 +277,7 @@ function resize() {
 function applyFrustum() {
   const width = viewport.clientWidth || window.innerWidth;
   const height = viewport.clientHeight || window.innerHeight;
-  const aspect = width / Math.max(1, height);
-  const halfH = 7.45 * zoom;
-  camera.left = -halfH * aspect;
-  camera.right = halfH * aspect;
-  camera.top = halfH;
-  camera.bottom = -halfH;
+  camera.aspect = width / Math.max(1, height);
   camera.updateProjectionMatrix();
 }
 
@@ -293,7 +296,9 @@ function rotateBy(dx, dy) {
 }
 
 function panBy(dx, dy) {
-  const scale = ((camera.top - camera.bottom) / Math.max(1, viewport.clientHeight)) * 0.9;
+  const distance = Math.max(0.5, camera.position.distanceTo(look));
+  const worldH = 2 * Math.tan((camera.fov * Math.PI) / 360) * distance;
+  const scale = (worldH / Math.max(1, viewport.clientHeight)) * 0.9;
   const rightX = Math.sin(azimuth);
   const rightZ = -Math.cos(azimuth);
   const forwardX = -Math.cos(azimuth);
@@ -334,13 +339,46 @@ function bindViewButtons() {
   });
 }
 
+function markHotPlate(botId) {
+  for (const plate of document.querySelectorAll(".plate")) {
+    plate.classList.toggle("is-hot", Boolean(botId) && plate.dataset.bot === botId);
+  }
+}
+
+function resolveLabels() {
+  const nodes = [...document.querySelectorAll(".labels .bubble, .labels .plate, .labels .doorplate, .labels .roomsign")]
+    .filter((el) => !el.hidden && el.getClientRects().length);
+  const rank = (el) => (el.classList.contains("bubble") ? 0 : el.classList.contains("plate") ? 1 : 2);
+  nodes.sort((a, b) => rank(a) - rank(b));
+  const placed = [];
+  for (const el of nodes) {
+    const base = el.style.transform.replace(/ translate\(0px, [-\d.]+px\)$/, "");
+    let shift = 0;
+    let rect = el.getBoundingClientRect();
+    let guard = 0;
+    while (guard < 7 && placed.some((other) => overlap(rect, other))) {
+      guard += 1;
+      shift -= 16;
+      el.style.transform = `${base} translate(0px, ${shift}px)`;
+      rect = el.getBoundingClientRect();
+    }
+    if (guard === 0) el.style.transform = base;
+    placed.push(rect);
+  }
+}
+
+function overlap(a, b) {
+  return a.left < b.right + 4 && a.right > b.left - 4 && a.top < b.bottom + 4 && a.bottom > b.top - 4;
+}
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
 function placeCamera() {
-  const horizontal = Math.cos(elevation) * ORBIT_RADIUS;
-  const height = Math.max(0.35, Math.sin(elevation) * ORBIT_RADIUS);
+  const distance = ORBIT_RADIUS * zoom;
+  const horizontal = Math.cos(elevation) * distance;
+  const height = Math.max(0.45, Math.sin(elevation) * distance);
   camera.position.set(
     look.x + Math.cos(azimuth) * horizontal,
     height,

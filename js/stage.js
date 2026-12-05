@@ -20,18 +20,17 @@ export function pixelCap() {
 
 export function createStage(scene, camera, renderer) {
   const tier = qualityTier();
-  scene.background = new THREE.Color("#c5d3df");
-  scene.fog = new THREE.Fog(0xc5d3df, 34, 72);
-  scene.environmentIntensity = 0.72;
+  scene.background = new THREE.Color("#8ea0b0");
+  scene.environmentIntensity = 0.28;
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  const hemi = new THREE.HemisphereLight(0xfff6ea, 0x6e5b4c, 0.42);
+  const hemi = new THREE.HemisphereLight(0xfff4e6, 0x4a3c34, 0.16);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff1e2, 2.35);
+  const sun = new THREE.DirectionalLight(0xfff1e2, 1.7);
   sun.position.set(14, 22, 11);
   sun.castShadow = true;
   const shadowSize = tier === "high" ? 2048 : 1024;
@@ -42,7 +41,7 @@ export function createStage(scene, camera, renderer) {
   sun.target.position.set(11, 0, 7.5);
   scene.add(sun, sun.target);
 
-  const windowLight = new THREE.DirectionalLight(0xd5e6ff, 1.25);
+  const windowLight = new THREE.DirectionalLight(0xd5e6ff, 0.42);
   windowLight.position.set(6.2, 7.5, -2.5);
   windowLight.target.position.set(11, 0.4, 8);
   if (tier === "high") {
@@ -59,14 +58,14 @@ export function createStage(scene, camera, renderer) {
   let ssao = null;
   if (tier === "high") {
     ssao = new SSAOPass(scene, camera, 512, 512);
-    ssao.kernelRadius = 8;
-    ssao.minDistance = 0.0015;
-    ssao.maxDistance = 0.09;
+    ssao.kernelRadius = 14;
+    ssao.minDistance = 0.001;
+    ssao.maxDistance = 0.2;
     composer.addPass(ssao);
   }
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(256, 256),
-    tier === "high" ? 0.32 : 0.18,
+    tier === "high" ? 0.18 : 0.1,
     0.42,
     0.9,
   );
