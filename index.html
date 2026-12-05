@@ -20,7 +20,7 @@
       <div>
         <p class="eyebrow">Despacho virtual</p>
         <h1>Oficina de Gabriel</h1>
-        <p class="hint">Clic en un robot para ver su ficha. Arrastra para moverte y usa la rueda para acercarte.</p>
+        <p class="hint">Arrastra para girar. Mayús o el botón derecho desplazan. La rueda acerca.</p>
       </div>
       <div class="top-actions">
         <p class="legend"><span class="dot work"></span> Trabajando <span class="dot idle"></span> En descanso</p>
@@ -28,6 +28,10 @@
       </div>
     </header>
     <p id="demo-banner">Modo demo: entran y salen del trabajo solos, sin escribir en state.json.</p>
+    <div id="view-controls">
+      <button id="view-reset" type="button">⟲ Vista inicial</button>
+      <button id="view-spin" type="button" aria-pressed="false">Girar sola</button>
+    </div>
     <aside id="panel" hidden aria-hidden="true">
       <button id="panel-close" type="button" aria-label="Cerrar">×</button>
       <p id="p-status" class="eyebrow" data-status="idle">En descanso</p>

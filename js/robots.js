@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { assertNever } from "./appearance.js";
 import { emblemTexture } from "./emblems.js";
-import { basic, box, cone, cyl, mat, paintTexture, sph } from "./materials.js";
+import { basic, box, cone, cyl, glow, mat, paintTexture, rbox, sph } from "./materials.js";
 
 const TAU = Math.PI * 2;
 
@@ -129,8 +129,11 @@ export function updateRobot(robot, dt, t, pose) {
   const sit = pose.sit ?? 0;
   const phase = t * (7.2 / robot.scale) + robot.phase;
 
-  bob.position.y = walk ? Math.abs(Math.sin(phase)) * 0.045 : Math.sin(t * 1.7 + robot.phase) * 0.012;
-  torso.rotation.x = walk * 0.1 + (pose.activity === "type" ? 0.18 : sit * 0.06);
+  const breath = Math.sin(t * 1.55 + robot.phase);
+  bob.position.y = walk ? Math.abs(Math.sin(phase)) * 0.05 : breath * 0.016;
+  torso.rotation.x = walk * 0.08 + (pose.activity === "type" ? 0.2 : sit * 0.08) + breath * 0.015 * (1 - walk);
+  torso.rotation.z = walk * Math.sin(phase) * 0.045 + breath * 0.012 * (1 - walk);
+  hips.rotation.y = walk * Math.sin(phase) * 0.05;
 
   const sitHip = Math.min(spec.leg * 0.72, 0.52 / robot.scale);
   hips.position.y = spec.leg + (sitHip - spec.leg) * sit;
@@ -190,10 +193,13 @@ function poseArms(robot, pose, t, swing, walk) {
       setArm(arms.R, -0.28, 0.16, -0.2);
       break;
     case "walk":
-    case "stand":
-      setArm(arms.L, 0.12 + (robot.holdHand === "L" ? -0.35 : swing * 0.55 * walk), 0.2, robot.holdHand === "L" ? -0.55 : -0.18);
-      setArm(arms.R, 0.12 - swing * 0.55 * walk, 0.2, -0.18);
+    case "stand": {
+      const idle = walk ? 0 : Math.sin(t * 1.3 + robot.phase) * 0.05;
+      const hold = robot.holdHand === "L";
+      setArm(arms.L, 0.16 + idle + (hold ? -0.35 : swing * 0.85 * walk), 0.18, hold ? -0.55 : -0.22 - Math.max(0, swing) * 0.45 * walk);
+      setArm(arms.R, 0.16 - idle - swing * 0.85 * walk, 0.18, -0.22 - Math.max(0, -swing) * 0.45 * walk);
       break;
+    }
     default: {
       const unknown = pose.activity;
       assertNever(unknown, "Actividad");
@@ -256,7 +262,10 @@ function makeBody(spec, colors) {
     group.add(band2, band3);
     return group;
   }
-  const crate = mesh(box(spec.bodyW, spec.bodyH, spec.bodyD), bodyMat, true);
+  const crate = mesh(rbox(spec.bodyW, spec.bodyH, spec.bodyD, 0.035, 2), bodyMat, true);
+  const seam = mesh(box(spec.bodyW * 0.72, 0.012, 0.01), mat(colors.detail, { metalness: 0.45, roughness: 0.4 }), false);
+  seam.position.set(0, spec.bodyH * 0.08, spec.bodyD / 2 + 0.004);
+  crate.add(seam);
   if (spec.bodyW > 0.5 && spec.bodyH < 0.55) {
     const dial = mesh(cyl(0.07, 0.07, 0.02, 12), mat(colors.detail, { metalness: 0.7, roughness: 0.3, flat: false }), false);
     dial.rotation.x = Math.PI / 2;
@@ -278,13 +287,13 @@ function makeLeg(spec, colors, out) {
   const shinLen = spec.leg * 0.5;
   const pivot = new THREE.Group();
   pivot.position.x = out * spec.bodyW * 0.22;
-  const thigh = mesh(cyl(0.055, 0.05, thighLen, 7), mat(colors.body, { metalness: 0.2 }), true);
+  const thigh = mesh(cyl(0.055, 0.048, thighLen, 14), mat(colors.body, { metalness: 0.22, roughness: 0.48 }), true);
   thigh.position.y = -thighLen / 2;
   const knee = new THREE.Group();
   knee.position.y = -thighLen;
-  const shin = mesh(cyl(0.045, 0.04, shinLen, 7), mat(colors.accent, { metalness: 0.35, roughness: 0.45 }), true);
+  const shin = mesh(cyl(0.046, 0.038, shinLen, 14), mat(colors.accent, { metalness: 0.4, roughness: 0.4 }), true);
   shin.position.y = -shinLen / 2;
-  const foot = mesh(box(0.1, 0.045, 0.16), mat(colors.detail, { metalness: 0.4, roughness: 0.45 }), true);
+  const foot = mesh(rbox(0.1, 0.045, 0.16, 0.012, 1), mat(colors.detail, { metalness: 0.45, roughness: 0.4 }), true);
   foot.position.set(0, -shinLen + 0.02, 0.03);
   knee.add(shin, foot);
   const cap = mesh(sph(0.04, 8, 6), mat(colors.detail, { metalness: 0.55, roughness: 0.35, flat: false }), false);
@@ -296,11 +305,11 @@ function makeArm(spec, colors, out) {
   const upper = spec.arm * 0.48;
   const fore = spec.arm * 0.46;
   const pivot = new THREE.Group();
-  const upperMesh = mesh(cyl(0.045, 0.04, upper, 7), mat(colors.body, { metalness: 0.2 }), true);
+  const upperMesh = mesh(cyl(0.046, 0.04, upper, 14), mat(colors.body, { metalness: 0.22, roughness: 0.48 }), true);
   upperMesh.position.y = -upper / 2;
   const elbow = new THREE.Group();
   elbow.position.y = -upper;
-  const foreMesh = mesh(cyl(0.038, 0.032, fore, 7), mat(colors.accent, { metalness: 0.4, roughness: 0.4, flat: false }), true);
+  const foreMesh = mesh(cyl(0.038, 0.032, fore, 14), mat(colors.accent, { metalness: 0.42, roughness: 0.38 }), true);
   foreMesh.position.y = -fore / 2;
   const hand = new THREE.Group();
   hand.position.y = -fore;
@@ -575,7 +584,7 @@ function addEyes(head, eyes) {
 }
 
 function addLed(head, x, radius, scaleY, color) {
-  const eye = mesh(sph(radius * 1.2, 10, 8), basic(color), false);
+  const eye = mesh(sph(radius * 1.2, 14, 10), glow(color, 1.8), false);
   eye.scale.set(1, scaleY, 0.45);
   eye.position.set(x, head.eyeY, head.eyeZ);
   eye.userData.baseScaleY = scaleY;
@@ -986,7 +995,7 @@ function addEmblem(torso, spec, emblem) {
   const y = spec.kind === "sphere" ? spec.bodyH * 0.08 : spec.bodyH * 0.12;
   const z = (spec.kind === "taper" ? spec.bodyW * 0.42 : spec.bodyD / 2) + 0.03;
   plate.position.set(spec.bodyW * 0.16, y, z);
-  const icon = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+  const icon = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   icon.position.set(spec.bodyW * 0.16, y, z + 0.01);
   torso.add(plate, icon);
 }
@@ -1004,7 +1013,7 @@ function addCap(head, cap, parentAppearance) {
   g.add(dome, shade);
   if (emblem) {
     const texture = emblemTexture(emblem);
-    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.09), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+    const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.09), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     badge.position.set(0, 0.03, 0.145);
     g.add(badge);
   }

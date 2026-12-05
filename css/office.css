@@ -261,6 +261,31 @@ dd { margin: 3px 0 0; font-size: 15px; }
   box-shadow: 2px 2px 0 rgba(28, 25, 21, 0.25);
 }
 
+#view-controls {
+  position: fixed;
+  z-index: 5;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+#view-controls button {
+  border: 1px solid var(--ink);
+  background: rgba(246, 241, 231, 0.94);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 13px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+#view-controls button.is-on {
+  background: var(--navy);
+  color: #f6f1e7;
+}
+
 #roster {
   display: none;
   position: fixed;
@@ -343,6 +368,7 @@ body.is-narrow #roster {
   h1 { font-size: 22px; }
   .top { top: 8px; left: 8px; right: 8px; align-items: flex-start; }
   .legend { display: none; }
+  #view-controls { left: 12px; right: auto; bottom: calc(40vh + 18px); }
   #demo-banner { left: 8px; right: 8px; bottom: auto; top: 64px; }
   .toast { bottom: auto; top: 72px; width: calc(100% - 24px); text-align: center; }
   #panel {

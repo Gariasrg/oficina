@@ -8,44 +8,47 @@ import { createRoom } from "./room.js";
 import { foldHistory, relayCredentials } from "./envelope.js";
 import { startNtfyRelay } from "./ntfy-live.js";
 import { createSim } from "./sim.js";
+import { createStage, pixelCap } from "./stage.js";
 import { createUI } from "./ui.js";
 
 const viewport = document.querySelector("#viewport");
 const scene = new THREE.Scene();
-scene.background = new THREE.Color("#c5d3df");
 
-const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 90);
-const look = new THREE.Vector3(10.9, 0.2, 7.35);
+const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 160);
+const HOME_AZIMUTH = Math.PI / 4;
+const HOME_ELEVATION = Math.atan2(12.4, 18.67);
+const HOME_LOOK = new THREE.Vector3(10.9, 0.2, 7.35);
+const ORBIT_RADIUS = Math.hypot(12.4, 18.67);
+const MIN_ELEVATION = (10 * Math.PI) / 180;
+const MAX_ELEVATION = (88 * Math.PI) / 180;
+const MIN_ZOOM = 0.48;
+const MAX_ZOOM = 2.5;
+let azimuth = HOME_AZIMUTH;
+let elevation = HOME_ELEVATION;
 let zoom = 1;
-let orbit = Math.PI / 4;
-const orbitDistance = 18.67;
+let azimuthTo = azimuth;
+let elevationTo = elevation;
+let zoomTo = zoom;
+const look = HOME_LOOK.clone();
+const lookTo = HOME_LOOK.clone();
+let autoSpin = false;
+let driving = 0;
+let roomApi = null;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(pixelCap());
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.05;
 renderer.domElement.id = "stage";
 viewport.appendChild(renderer.domElement);
+const stage = createStage(scene, camera, renderer);
 
 const labels = new CSS2DRenderer();
 labels.domElement.className = "labels";
 viewport.appendChild(labels.domElement);
-
-const hemi = new THREE.HemisphereLight(0xfff6ea, 0x8d7562, 0.82);
-scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff3e4, 1.5);
-sun.position.set(16, 26, 12);
-sun.castShadow = true;
-sun.shadow.mapSize.set(window.innerWidth < 800 ? 1024 : 2048, window.innerWidth < 800 ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 50 });
-sun.shadow.bias = -0.00035;
-scene.add(sun);
-const fill = new THREE.DirectionalLight(0xd5e2f2, 0.42);
-fill.position.set(-10, 12, -6);
-scene.add(fill);
 
 const ring = new THREE.Mesh(
   new THREE.RingGeometry(0.34, 0.46, 28),
@@ -80,6 +83,7 @@ async function boot() {
     robots.set(bot.id, robot);
   }
   const room = createRoom(scene, bots);
+  roomApi = room;
   const nav = createNav(room.obstacles, BOUNDS, 0.42);
   for (const anchor of room.anchors) nav.carve(anchor.x, anchor.z, 0.48);
 
@@ -124,12 +128,31 @@ async function boot() {
           y: rect.top + ((1 - vector.y) / 2) * rect.height,
         };
       },
+      setView(nextAzimuth, elevationDeg, nextZoom = 1) {
+        azimuth = azimuthTo = nextAzimuth;
+        elevation = elevationTo = (elevationDeg * Math.PI) / 180;
+        zoom = zoomTo = nextZoom;
+        applyFrustum();
+        placeCamera();
+        roomApi?.updateCutaway(camera.position, 1);
+      },
+      tier: stage.tier,
     };
   }
   bindPointer(robots, sim);
   const clock = new THREE.Clock();
+  bindViewButtons();
   const frame = () => {
     const dt = Math.min(0.05, clock.getDelta());
+    if (autoSpin && driving === 0) azimuthTo += dt * 0.22;
+    const damp = 1 - Math.exp(-dt * 9);
+    azimuth += (azimuthTo - azimuth) * damp;
+    elevation += (elevationTo - elevation) * damp;
+    zoom += (zoomTo - zoom) * damp;
+    look.lerp(lookTo, damp);
+    applyFrustum();
+    placeCamera();
+    roomApi?.updateCutaway(camera.position, dt);
     sim.update(dt, clock.elapsedTime);
     const selected = ui.currentId();
     if (selected && sim.actors.has(selected)) {
@@ -139,7 +162,7 @@ async function boot() {
       ring.position.z = actor.z;
       ring.scale.setScalar(robots.get(selected).scale);
     } else ring.visible = false;
-    renderer.render(scene, camera);
+    stage.render();
     labels.render(scene, camera);
     requestAnimationFrame(frame);
   };
@@ -153,64 +176,57 @@ function bindPointer(robots, sim) {
   const fingers = new Map();
   let pinch = null;
   let moved = 0;
-  let lastX = 0;
-  let lastY = 0;
 
+  viewport.addEventListener("contextmenu", (event) => event.preventDefault());
   viewport.addEventListener("pointerdown", (event) => {
-    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const touch = event.pointerType === "touch";
+    const mode = touch ? "rotate" : event.button === 2 || event.shiftKey ? "pan" : "rotate";
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY, mode });
     viewport.setPointerCapture(event.pointerId);
+    driving = fingers.size;
     if (fingers.size === 1) {
       moved = 0;
-      lastX = event.clientX;
-      lastY = event.clientY;
       pinch = null;
-    } else if (fingers.size === 2) {
+    } else if (fingers.size >= 2) {
       pinch = gesture(fingers);
       moved = 20;
     }
   });
   const release = (event) => {
     fingers.delete(event.pointerId);
+    driving = fingers.size;
     pinch = fingers.size >= 2 ? gesture(fingers) : null;
-    if (fingers.size === 1) {
-      const only = [...fingers.values()][0];
-      lastX = only.x;
-      lastY = only.y;
-      moved = 20;
-    }
+    if (fingers.size === 1) moved = 20;
   };
   viewport.addEventListener("pointerup", release);
   viewport.addEventListener("pointercancel", release);
   viewport.addEventListener("pointermove", (event) => {
     const hit = project(event, robots);
     viewport.classList.toggle("pointing", Boolean(hit));
-    if (!fingers.has(event.pointerId)) return;
-    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (fingers.size >= 2 && pinch) {
+    const finger = fingers.get(event.pointerId);
+    if (!finger) return;
+    const dx = event.clientX - finger.x;
+    const dy = event.clientY - finger.y;
+    finger.x = event.clientX;
+    finger.y = event.clientY;
+    if (event.pointerType === "touch" && fingers.size >= 2 && pinch) {
       const next = gesture(fingers);
-      if (pinch.dist > 0) zoom = clamp(zoom * (pinch.dist / next.dist), 0.55, 2.2);
-      orbit += wrapAngle(next.angle - pinch.angle);
+      zoomTo = clamp(zoomTo * (pinch.dist / next.dist), MIN_ZOOM, MAX_ZOOM);
+      panBy(next.midX - pinch.midX, next.midY - pinch.midY);
       pinch = next;
       moved = 20;
-      resize();
+      stopAuto();
       return;
     }
     if (fingers.size !== 1) return;
-    const dx = event.clientX - lastX;
-    const dy = event.clientY - lastY;
     moved += Math.abs(dx) + Math.abs(dy);
-    lastX = event.clientX;
-    lastY = event.clientY;
-    if (moved < 3) return;
-    const scale = (camera.top - camera.bottom) / viewport.clientHeight;
-    const rightX = Math.cos(orbit);
-    const rightZ = Math.sin(orbit);
-    look.x -= (dx * rightZ + dy * rightX) * scale * 0.85;
-    look.z -= (-dx * rightX + dy * rightZ) * scale * 0.85;
-    placeCamera();
+    if (moved < 4) return;
+    if (finger.mode === "pan" || event.shiftKey) panBy(dx, dy);
+    else rotateBy(dx, dy);
+    stopAuto();
   });
   viewport.addEventListener("click", (event) => {
-    if (moved > 6) return;
+    if (moved > 8) return;
     const hit = project(event, robots);
     if (!hit) {
       ring.visible = false;
@@ -221,8 +237,8 @@ function bindPointer(robots, sim) {
   });
   viewport.addEventListener("wheel", (event) => {
     event.preventDefault();
-    zoom = clamp(zoom * (event.deltaY > 0 ? 1.07 : 0.93), 0.55, 2.2);
-    resize();
+    zoomTo = clamp(zoomTo * (event.deltaY > 0 ? 1.08 : 0.92), MIN_ZOOM, MAX_ZOOM);
+    stopAuto();
   }, { passive: false });
   window.addEventListener("resize", () => {
     document.body.classList.toggle("is-narrow", window.matchMedia("(max-width: 820px)").matches);
@@ -242,6 +258,17 @@ function bindPointer(robots, sim) {
 function resize() {
   const width = viewport.clientWidth || window.innerWidth;
   const height = viewport.clientHeight || window.innerHeight;
+  renderer.setPixelRatio(pixelCap());
+  renderer.setSize(width, height);
+  labels.setSize(width, height);
+  stage.resize(width, height);
+  applyFrustum();
+  placeCamera();
+}
+
+function applyFrustum() {
+  const width = viewport.clientWidth || window.innerWidth;
+  const height = viewport.clientHeight || window.innerHeight;
   const aspect = width / Math.max(1, height);
   const halfH = 7.45 * zoom;
   camera.left = -halfH * aspect;
@@ -249,25 +276,62 @@ function resize() {
   camera.top = halfH;
   camera.bottom = -halfH;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(pixelCap());
-  renderer.setSize(width, height);
-  labels.setSize(width, height);
-  placeCamera();
 }
 
 function gesture(fingers) {
   const [a, b] = [...fingers.values()];
   return {
     dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
-    angle: Math.atan2(b.y - a.y, b.x - a.x),
+    midX: (a.x + b.x) / 2,
+    midY: (a.y + b.y) / 2,
   };
 }
 
-function wrapAngle(angle) {
-  let value = angle;
-  while (value > Math.PI) value -= Math.PI * 2;
-  while (value < -Math.PI) value += Math.PI * 2;
-  return value;
+function rotateBy(dx, dy) {
+  azimuthTo -= dx * 0.0055;
+  elevationTo = clamp(elevationTo - dy * 0.0042, MIN_ELEVATION, MAX_ELEVATION);
+}
+
+function panBy(dx, dy) {
+  const scale = ((camera.top - camera.bottom) / Math.max(1, viewport.clientHeight)) * 0.9;
+  const rightX = Math.sin(azimuth);
+  const rightZ = -Math.cos(azimuth);
+  const forwardX = -Math.cos(azimuth);
+  const forwardZ = -Math.sin(azimuth);
+  lookTo.x -= (dx * rightX + dy * forwardX) * scale;
+  lookTo.z -= (dx * rightZ + dy * forwardZ) * scale;
+  clampLook(lookTo);
+}
+
+function clampLook(target) {
+  target.x = clamp(target.x, 1.2, 20.2);
+  target.z = clamp(target.z, 1.1, 14.4);
+  target.y = clamp(target.y, 0, 1.1);
+}
+
+function resetView() {
+  azimuthTo = HOME_AZIMUTH;
+  elevationTo = HOME_ELEVATION;
+  zoomTo = 1;
+  lookTo.copy(HOME_LOOK);
+}
+
+function stopAuto() {
+  if (!autoSpin) return;
+  autoSpin = false;
+  const button = document.querySelector("#view-spin");
+  button?.classList.remove("is-on");
+  button?.setAttribute("aria-pressed", "false");
+}
+
+function bindViewButtons() {
+  document.querySelector("#view-reset")?.addEventListener("click", resetView);
+  const spin = document.querySelector("#view-spin");
+  spin?.addEventListener("click", () => {
+    autoSpin = !autoSpin;
+    spin.classList.toggle("is-on", autoSpin);
+    spin.setAttribute("aria-pressed", autoSpin ? "true" : "false");
+  });
 }
 
 function clamp(value, min, max) {
@@ -275,17 +339,15 @@ function clamp(value, min, max) {
 }
 
 function placeCamera() {
+  const horizontal = Math.cos(elevation) * ORBIT_RADIUS;
+  const height = Math.max(0.35, Math.sin(elevation) * ORBIT_RADIUS);
   camera.position.set(
-    look.x + Math.cos(orbit) * orbitDistance,
-    12.4,
-    look.z + Math.sin(orbit) * orbitDistance,
+    look.x + Math.cos(azimuth) * horizontal,
+    height,
+    look.z + Math.sin(azimuth) * horizontal,
   );
+  camera.up.set(0, 1, 0);
   camera.lookAt(look);
-}
-
-function pixelCap() {
-  const narrow = Math.min(window.innerWidth, window.innerHeight) < 500;
-  return Math.min(window.devicePixelRatio || 1, narrow ? 1.25 : 1.5);
 }
 
 async function loadBots(relay) {

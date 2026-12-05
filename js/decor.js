@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { basic, box, cone, cyl, mat, paintTexture, sph } from "./materials.js";
+import { basic, box, cone, cyl, glow, mat, paintTexture, sph } from "./materials.js";
 
 /**
  * Adornos originales de baja poligonía. Nada de logotipos, fotogramas
@@ -19,20 +19,22 @@ function addStarCorner(scene, obstacles, movers) {
   const rack = new THREE.Group();
   rack.position.set(1.55, 1.28, 0.82);
   rack.add(mesh(box(0.62, 0.08, 0.06), mat("#2C3138", { metalness: 0.45, roughness: 0.4 }), false));
-  const blade = cyl(0.034, 0.034, 0.78, 6);
+  const blade = cyl(0.034, 0.034, 0.78, 12);
   [
     ["#3EC5FF", -0.18],
     ["#5DDC7A", 0],
     ["#FF4D5A", 0.18],
   ].forEach(([color, x], index) => {
-    const glow = basic(color, { transparent: true, opacity: 0.92 });
-    const sword = mesh(blade, glow, false);
+    const bladeMat = glow(color, 2.6);
+    bladeMat.transparent = true;
+    bladeMat.opacity = 0.94;
+    const sword = mesh(blade, bladeMat, false);
     sword.position.set(x, 0.46, 0.04);
     const hilt = mesh(cyl(0.03, 0.03, 0.1, 6), mat("#C6A15B", { metalness: 0.7, roughness: 0.3, flat: false }), false);
     hilt.position.set(x, 0.02, 0.02);
     rack.add(sword, hilt);
     movers.push((_dt, elapsed) => {
-      glow.opacity = 0.72 + 0.28 * Math.sin(elapsed * 2.2 + index);
+      bladeMat.opacity = 0.78 + 0.2 * Math.sin(elapsed * 2.2 + index);
     });
   });
   scene.add(rack);
@@ -50,7 +52,7 @@ function addStarCorner(scene, obstacles, movers) {
       ctx.fillRect((n * 37) % 120, (n * 53) % 120, n % 4 === 0 ? 2 : 1, n % 4 === 0 ? 2 : 1);
     }
   });
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.3, 18), new THREE.MeshBasicMaterial({ map: stars }));
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.3, 18), new THREE.MeshBasicMaterial({ map: stars, side: THREE.DoubleSide }));
   glass.position.z = 0.01;
   port.add(glass);
   scene.add(port);
@@ -98,7 +100,7 @@ function starfighter() {
   const engine = mesh(cyl(0.03, 0.035, 0.08, 6), mat("#3C4248", { metalness: 0.5, roughness: 0.4 }), false);
   engine.rotation.x = Math.PI / 2;
   engine.position.z = -0.22;
-  const glow = mesh(new THREE.CircleGeometry(0.025, 8), basic("#7EC8FF"), false);
+  const glow = mesh(new THREE.CircleGeometry(0.025, 8), basic("#7EC8FF", { side: THREE.DoubleSide }), false);
   glow.position.z = -0.26;
   craft.add(engine, glow);
   return craft;
@@ -146,7 +148,7 @@ function addGreenCorner(scene, obstacles, movers) {
   frame.position.set(0.55, 1.55, 10.55);
   frame.rotation.y = Math.PI / 2;
   frame.add(mesh(box(0.7, 0.5, 0.04), mat("#5C3A22", { roughness: 0.75 }), false));
-  const map = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshBasicMaterial({ map: fantasyMap() }));
+  const map = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshBasicMaterial({ map: fantasyMap(), side: THREE.DoubleSide }));
   map.position.z = 0.03;
   frame.add(map);
   scene.add(frame);
@@ -171,7 +173,7 @@ function addGreenCorner(scene, obstacles, movers) {
   pedestal.add(mesh(cyl(0.16, 0.2, 0.55, 8), mat("#6B5344", { roughness: 0.8 }), true));
   const ringPivot = new THREE.Group();
   ringPivot.position.y = 0.62;
-  const ring = mesh(new THREE.TorusGeometry(0.13, 0.022, 8, 20), basic("#F6D36B"), false);
+  const ring = mesh(new THREE.TorusGeometry(0.13, 0.022, 12, 28), glow("#F6D36B", 2.8), false);
   ring.rotation.x = Math.PI / 2;
   ringPivot.add(ring);
   pedestal.add(ringPivot);
@@ -211,18 +213,31 @@ function addNeonCorner(scene, movers) {
     car.rotation.y = -0.4 + Math.sin(elapsed * 0.22) * 0.08;
   });
 
-  const hazeMat = basic("#FF4FA3", { transparent: true, opacity: 0.07, depthWrite: false });
-  const haze = mesh(box(1.4, 1.1, 0.35), hazeMat, false);
-  haze.position.set(20.2, 1.15, 1.15);
-  const haze2 = mesh(box(0.4, 1.3, 1.1), basic("#39E1FF", { transparent: true, opacity: 0.05, depthWrite: false }), false);
-  haze2.position.set(20.7, 1.2, 1.6);
-  scene.add(haze, haze2);
+  const hazeMat = basic("#FF4FA3", { transparent: true, opacity: 0.09, depthWrite: false });
+  const haze = mesh(box(1.6, 1.3, 0.5), hazeMat, false);
+  haze.position.set(20.1, 1.2, 1.2);
+  const haze2 = mesh(box(0.55, 1.5, 1.3), basic("#39E1FF", { transparent: true, opacity: 0.07, depthWrite: false }), false);
+  haze2.position.set(20.6, 1.25, 1.7);
+  const haze3 = mesh(box(2.2, 0.7, 1.6), basic("#9fb4c8", { transparent: true, opacity: 0.08, depthWrite: false }), false);
+  haze3.position.set(18.6, 0.7, 2.2);
+  scene.add(haze, haze2, haze3);
 }
 
 function neonSign(width, height, color, phase) {
   const group = new THREE.Group();
   group.add(mesh(box(width + 0.08, height + 0.08, 0.04), mat("#1A1218", { roughness: 0.6 }), false));
-  const ink = new THREE.MeshBasicMaterial({ map: glyphPlate(color, phase), transparent: true, opacity: 1 });
+  const plate = glyphPlate(color, phase);
+  const ink = new THREE.MeshStandardMaterial({
+    map: plate,
+    emissiveMap: plate,
+    emissive: new THREE.Color("#ffffff"),
+    emissiveIntensity: 1.8,
+    transparent: true,
+    alphaTest: 0.15,
+    roughness: 0.45,
+    metalness: 0,
+    side: THREE.DoubleSide,
+  });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), ink);
   face.position.z = 0.03;
   group.add(face);
@@ -259,12 +274,12 @@ function glyphPlate(color, phase) {
 function rainyWindow() {
   const group = new THREE.Group();
   group.add(mesh(box(2.5, 1.15, 0.06), mat("#2A241C", { roughness: 0.55, metalness: 0.25 }), false));
-  const city = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.95), new THREE.MeshBasicMaterial({ map: skyline() }));
+  const city = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.95), new THREE.MeshBasicMaterial({ map: skyline(), side: THREE.DoubleSide }));
   city.position.z = 0.04;
   const rainMap = rainTexture();
   const rain = new THREE.Mesh(
     new THREE.PlaneGeometry(2.3, 0.95),
-    new THREE.MeshBasicMaterial({ map: rainMap, transparent: true, opacity: 0.55, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ map: rainMap, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
   );
   rain.position.z = 0.05;
   group.add(city, rain);

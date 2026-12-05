@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { AUTO_SLOTS, DOOR, ROOMS, SOFA_SPOTS, TABLES, WATCH_SPOTS, facingVector } from "./layout.js";
 import { addDecor } from "./decor.js";
-import { basic, box, cyl, mat, paintTexture, sph, woodTexture } from "./materials.js";
+import { applyMaps, basic, box, brushedMetal, carpetMaps, cyl, fabric, glassMaterial, mat, paintTexture, plasterMaps, rbox, sph, woodMaps } from "./materials.js";
 
 export function resolveDesks(bots) {
   const placed = [];
@@ -47,30 +47,22 @@ export function createRoom(scene, bots) {
   const desks = new Map();
   const dynamics = [];
 
-  const oak = woodTexture("#E7D3B0", "#C4A574", 9);
-  oak.wrapS = THREE.RepeatWrapping;
-  oak.wrapT = THREE.RepeatWrapping;
-  oak.repeat.set(3, 4);
-  const walnut = woodTexture("#8C5A34", "#5C3A22", 8);
-  walnut.wrapS = THREE.RepeatWrapping;
-  walnut.wrapT = THREE.RepeatWrapping;
-  walnut.repeat.set(2, 2);
-  const tile = woodTexture("#E6D2B8", "#CDB292", 6);
-  tile.wrapS = THREE.RepeatWrapping;
-  tile.wrapT = THREE.RepeatWrapping;
-  tile.repeat.set(3, 3);
+  const oak = woodMaps("#c4a06a", "#8a623c", 7);
+  const walnut = woodMaps("#7a4b2a", "#4c2e18", 6);
+  const carpet = carpetMaps("#cbb89a", "#a89070");
 
-  const plinth = new THREE.Mesh(box(23.2, 0.38, 16.6), mat("#6A4630", { roughness: 0.8, flat: false }));
+  const plinth = new THREE.Mesh(box(23.2, 0.38, 16.6), mat("#5c3d28", { roughness: 0.86 }));
   plinth.position.set(11, -0.2, 8);
   plinth.receiveShadow = true;
   scene.add(plinth);
 
-  addFloor(scene, ROOMS.despacho, walnut);
-  addFloor(scene, ROOMS.open, oak);
-  addFloor(scene, ROOMS.break, tile);
-  addFloor(scene, { x0: 0.45, z0: 6.45, x1: 7.15, z1: 8.45 }, tile);
+  addFloor(scene, ROOMS.despacho, walnut, 3, 3);
+  addFloor(scene, ROOMS.open, oak, 5, 4);
+  addFloor(scene, ROOMS.break, carpet, 4, 3);
+  addFloor(scene, { x0: 0.45, z0: 6.45, x1: 7.15, z1: 8.45 }, carpet, 2, 2);
 
-  addWalls(scene, obstacles);
+  const cutaways = [];
+  addWalls(scene, obstacles, cutaways);
   const door = addDoor(scene);
   addSigns(scene);
   addRug(scene, 7.2, 11.7, 9.2, 4.2, "#1F4D3A");
@@ -104,6 +96,8 @@ export function createRoom(scene, bots) {
   addLamp(scene, 7.2, 12.9);
   addLamp(scene, 16.5, 12.7);
   addWatchStools(scene);
+  addWhiteboard(scene);
+  addGlassPartition(scene);
   addDecor(scene, obstacles, dynamics);
 
   anchors.push({ x: DOOR.x + 0.55, z: (DOOR.z0 + DOOR.z1) / 2 });
@@ -127,31 +121,41 @@ export function createRoom(scene, bots) {
     setWorking(ids) {
       for (const [id, desk] of desks) {
         const on = ids.has(id);
-        desk.screen.material.emissiveIntensity = on ? 0.95 : 0.05;
+        desk.screen.material.emissiveIntensity = on ? 1.7 : 0.12;
         desk.glow.visible = on;
       }
     },
     setDoorOpen(open) {
       door.userData.wantOpen = open;
     },
+    updateCutaway(cameraPos, dt) {
+      const blend = 1 - Math.exp(-Math.max(0.001, dt) * 8);
+      for (const item of cutaways) {
+        const target = item.outside(cameraPos) ? 0.04 : item.open;
+        item.material.opacity += (target - item.material.opacity) * blend;
+        item.material.depthWrite = item.material.opacity > 0.55;
+      }
+    },
   };
 }
 
-function addFloor(scene, rect, texture) {
+function addFloor(scene, rect, maps, repeatX, repeatY) {
   const w = rect.x1 - rect.x0;
   const d = rect.z1 - rect.z0;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9, metalness: 0.02 }));
+  const material = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.92, metalness: 0.02, envMapIntensity: 0.3 });
+  applyMaps(material, maps, repeatX, repeatY, 0.55);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(rect.x0 + w / 2, 0.005, rect.z0 + d / 2);
   floor.receiveShadow = true;
   scene.add(floor);
 }
 
-function addWalls(scene, obstacles) {
+function addWalls(scene, obstacles, cutaways) {
   const plaster = "#F3EEE4";
   const trim = "#6B5344";
-  block(scene, obstacles, 11, 1.15, 0.32, 22.2, 2.3, 0.32, plaster, true);
-  block(scene, obstacles, 0.32, 1.15, 8, 0.32, 2.3, 15.4, plaster, true);
+  block(scene, obstacles, 11, 1.15, 0.32, 22.2, 2.3, 0.32, plaster, true, cutaways, (pos) => pos.z < 1.15);
+  block(scene, obstacles, 0.32, 1.15, 8, 0.32, 2.3, 15.4, plaster, true, cutaways, (pos) => pos.x < 1.15);
   block(scene, obstacles, 7.2, 0.32, 1.75, 0.16, 0.64, 2.5, trim, true);
   block(scene, obstacles, 7.2, 0.32, 5.55, 0.16, 0.64, 1.7, trim, true);
   block(scene, obstacles, 3.7, 0.28, 6.5, 6.4, 0.56, 0.16, trim, true);
@@ -167,25 +171,32 @@ function addWalls(scene, obstacles) {
   frameT.position.set(DOOR.x, 2.1, (DOOR.z0 + DOOR.z1) / 2);
   scene.add(frameL, frameR, frameT);
 
-  const glass = new THREE.Mesh(box(4.2, 1.05, 0.06), mat("#C5DCEA", { transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.1, flat: false, depthWrite: false }));
-  glass.position.set(6.2, 1.55, 0.55);
+  const glass = new THREE.Mesh(box(4.2, 1.05, 0.04), glassMaterial({ transmission: 0.9 }));
+  glass.position.set(6.2, 1.55, 0.58);
   scene.add(glass);
-  const mullion = new THREE.Mesh(box(4.3, 0.08, 0.08), mat("#F7F4EF", { roughness: 0.5 }));
-  mullion.position.set(6.2, 1.05, 0.55);
-  const mullion2 = mullion.clone();
-  mullion2.position.y = 2.05;
-  scene.add(mullion, mullion2);
+  const mullionMat = mat("#f4f1ea", { roughness: 0.45, metalness: 0.08 });
+  const mullion = new THREE.Mesh(box(4.3, 0.07, 0.07), mullionMat);
+  mullion.position.set(6.2, 1.05, 0.58);
+  const mullion2 = new THREE.Mesh(box(4.3, 0.07, 0.07), mullionMat);
+  mullion2.position.set(6.2, 2.05, 0.58);
+  const mullionV = new THREE.Mesh(box(0.06, 1.05, 0.07), mullionMat);
+  mullionV.position.set(6.2, 1.55, 0.58);
+  scene.add(mullion, mullion2, mullionV);
 }
 
 function addDoor(scene) {
   const hinge = new THREE.Group();
   hinge.position.set(DOOR.x, 0, DOOR.hingeZ);
-  const door = new THREE.Mesh(box(0.08, 1.9, 1.32), mat("#7A5134", { roughness: 0.68, flat: false }));
+  const doorMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.62, metalness: 0.05 });
+  applyMaps(doorMat, woodMaps("#8a5a34", "#5c3a20", 4), 1, 2, 0.35);
+  const door = new THREE.Mesh(rbox(0.07, 1.9, 1.28, 0.015, 2), doorMat);
   door.position.set(-0.02, 0.98, 0.66);
   door.castShadow = true;
-  const handle = new THREE.Mesh(sph(0.035, 8, 6), mat("#D4AF37", { metalness: 0.8, roughness: 0.25, flat: false }));
-  handle.position.set(-0.08, 0.95, 1.1);
-  hinge.add(door, handle);
+  const lite = new THREE.Mesh(box(0.02, 0.72, 0.36), glassMaterial({ transmission: 0.88 }));
+  lite.position.set(-0.045, 1.28, 0.95);
+  const handle = new THREE.Mesh(sph(0.035, 12, 8), brushedMetal("#d4af37"));
+  handle.position.set(-0.07, 0.95, 1.1);
+  hinge.add(door, lite, handle);
   hinge.userData.open = 0.25;
   hinge.userData.wantOpen = false;
   hinge.rotation.y = -1.15 * 0.25;
@@ -206,15 +217,17 @@ function addDesk(scene, bot, desk) {
   group.position.set(desk.x, 0, desk.z);
   group.rotation.y = face.yaw;
   const s = desk.size === "small" ? 0.74 : 1;
-  const top = new THREE.Mesh(box(1.28 * s, 0.06, 0.66 * s), mat("#A67C52", { roughness: 0.7, flat: false }));
+  const topMat = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.55, metalness: 0.04 });
+  applyMaps(topMat, woodMaps("#c4a06a", "#8d6844", 3), 1, 1, 0.45);
+  const top = new THREE.Mesh(rbox(1.32 * s, 0.05, 0.68 * s, 0.012, 2), topMat);
   top.position.y = 0.74;
   top.castShadow = true;
   top.receiveShadow = true;
-  const legGeo = box(0.06, 0.74, 0.06);
-  const legMat = mat("#6B4A32", { roughness: 0.75 });
-  for (const [x, z] of [[-0.55, -0.24], [0.55, -0.24], [-0.55, 0.24], [0.55, 0.24]]) {
+  const legMat = brushedMetal("#8d939b");
+  const legGeo = cyl(0.02, 0.02, 0.72, 10);
+  for (const [x, z] of [[-0.56, -0.26], [0.56, -0.26], [-0.56, 0.26], [0.56, 0.26]]) {
     const leg = new THREE.Mesh(legGeo, legMat);
-    leg.position.set(x * s, 0.37, z * s);
+    leg.position.set(x * s, 0.36, z * s);
     leg.castShadow = true;
     group.add(leg);
   }
@@ -222,30 +235,38 @@ function addDesk(scene, bot, desk) {
 
   const accent = bot.appearance?.body?.accent || "#7EB6FF";
   const screenMat = new THREE.MeshStandardMaterial({
-    color: "#9BB8D0",
+    color: "#0e1824",
     emissive: new THREE.Color(accent),
-    emissiveIntensity: 0.05,
-    roughness: 0.22,
-    metalness: 0.05,
+    emissiveIntensity: 0.15,
+    roughness: 0.18,
+    metalness: 0.08,
   });
-  const screen = new THREE.Mesh(box(0.46 * s, 0.3 * s, 0.025), screenMat);
-  screen.position.set(0, 1.02, -0.12 * s);
-  screen.rotation.y = Math.PI;
-  const bezel = new THREE.Mesh(box(0.52 * s, 0.36 * s, 0.02), mat("#20242C", { roughness: 0.45, metalness: 0.3, flat: false }));
-  bezel.position.set(0, 1.02, -0.1 * s);
-  const stand = new THREE.Mesh(box(0.06, 0.16, 0.06), mat("#20242C", { metalness: 0.3 }), false);
-  stand.position.set(0, 0.84, -0.08 * s);
-  group.add(bezel, screen, stand);
+  const screen = new THREE.Mesh(box(0.46 * s, 0.28 * s, 0.012), screenMat);
+  screen.position.set(0, 1.08, -0.04 * s);
+  const bezel = new THREE.Mesh(rbox(0.52 * s, 0.34 * s, 0.028, 0.008, 1), mat("#1c2128", { roughness: 0.4, metalness: 0.55 }));
+  bezel.position.set(0, 1.08, -0.02 * s);
+  const neck = new THREE.Mesh(cyl(0.018, 0.018, 0.16, 8), brushedMetal("#9aa3ad"));
+  neck.position.set(0, 0.9, -0.02 * s);
+  const foot = new THREE.Mesh(cyl(0.09, 0.09, 0.012, 12), brushedMetal("#9aa3ad"));
+  foot.position.set(0, 0.78, 0.02 * s);
+  group.add(bezel, screen, neck, foot);
 
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.42 * s, 0.26 * s), basic(accent, { transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
-  glow.position.set(0, 1.02, -0.15 * s);
-  glow.rotation.y = Math.PI;
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.42 * s, 0.24 * s), basic(accent, { transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+  glow.position.set(0, 1.08, -0.055 * s);
   glow.visible = false;
   group.add(glow);
 
-  const keys = new THREE.Mesh(box(0.32 * s, 0.02, 0.12 * s), mat("#2C3138", { roughness: 0.6 }));
-  keys.position.set(0, 0.78, -0.22 * s);
-  group.add(keys);
+  const keys = new THREE.Mesh(rbox(0.34 * s, 0.018, 0.12 * s, 0.004, 1), new THREE.MeshStandardMaterial({ map: keyboardTexture(), roughness: 0.72, metalness: 0.05 }));
+  keys.position.set(-0.02 * s, 0.775, -0.22 * s);
+  const mouse = new THREE.Mesh(rbox(0.05, 0.02, 0.08, 0.008, 1), mat("#d7dbe0", { roughness: 0.45, metalness: 0.15 }));
+  mouse.position.set(0.26 * s, 0.775, -0.2 * s);
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.1 * s, 0.92, -0.02 * s),
+    new THREE.Vector3(0.18 * s, 0.78, -0.1 * s),
+    new THREE.Vector3(0.12 * s, 0.77, -0.2 * s),
+  ]);
+  const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.007, 5, false), mat("#1a1d22", { roughness: 0.55 }));
+  group.add(keys, mouse, cable);
 
   const plaque = new THREE.Mesh(box(0.72 * s, 0.22 * s, 0.03), mat("#F3E6C8", { roughness: 0.6, flat: false }));
   plaque.position.set(0, 1.28, -0.2 * s);
@@ -256,16 +277,9 @@ function addDesk(scene, bot, desk) {
   label.element.querySelector("em").textContent = bot.role;
   group.add(label);
 
-  const chair = new THREE.Group();
+  const chair = officeChair();
   const dist = desk.size === "small" ? 0.84 : 1.0;
   chair.position.set(0, 0, -dist);
-  const seat = new THREE.Mesh(box(0.36, 0.06, 0.36), mat("#3E4C59", { roughness: 0.7 }));
-  seat.position.y = 0.42;
-  const back = new THREE.Mesh(box(0.36, 0.32, 0.05), mat("#3E4C59", { roughness: 0.7 }));
-  back.position.set(0, 0.64, 0.16);
-  const post = new THREE.Mesh(cyl(0.035, 0.035, 0.4, 8), mat("#222", { metalness: 0.4 }), false);
-  post.position.y = 0.2;
-  chair.add(seat, back, post);
   group.add(chair);
 
   if ((desk.props || []).includes("planta")) addPlant(group, 0.42 * s, 0, 0.45, 0.78);
@@ -379,20 +393,20 @@ function addDomino(group) {
 function addSofa(scene, obstacles) {
   const g = new THREE.Group();
   g.position.set(4.55, 0, 14.55);
-  const cloth = mat("#8C3D3D", { roughness: 0.8 });
-  const base = new THREE.Mesh(box(2.5, 0.32, 0.72), cloth);
+  const cloth = fabric("#8c3d3d");
+  const base = new THREE.Mesh(rbox(2.4, 0.28, 0.7, 0.04, 2), cloth);
   base.position.y = 0.32;
-  const back = new THREE.Mesh(box(2.5, 0.55, 0.16), cloth);
-  back.position.set(0, 0.7, 0.28);
-  const armMat = mat("#6E2E2E", { roughness: 0.8 });
-  for (const x of [-1.2, 1.2]) {
-    const arm = new THREE.Mesh(box(0.16, 0.42, 0.72), armMat);
+  const back = new THREE.Mesh(rbox(2.4, 0.5, 0.16, 0.03, 2), cloth);
+  back.position.set(0, 0.68, 0.26);
+  const armMat = fabric("#6e2e2e");
+  for (const x of [-1.18, 1.18]) {
+    const arm = new THREE.Mesh(rbox(0.18, 0.36, 0.7, 0.03, 2), armMat);
     arm.position.set(x, 0.48, 0);
     g.add(arm);
   }
-  for (const x of [-0.8, 0, 0.8]) {
-    const cushion = new THREE.Mesh(box(0.7, 0.1, 0.5), mat("#C46A5A", { roughness: 0.85 }));
-    cushion.position.set(x, 0.52, -0.04);
+  for (const x of [-0.75, 0, 0.75]) {
+    const cushion = new THREE.Mesh(rbox(0.68, 0.1, 0.48, 0.03, 2), fabric("#c46a5a"));
+    cushion.position.set(x, 0.5, -0.04);
     g.add(cushion);
   }
   g.add(base, back);
@@ -462,9 +476,9 @@ function addPlant(parent, x, z, scale, y = 0) {
 function addLamp(scene, x, z) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  const pole = new THREE.Mesh(cyl(0.025, 0.03, 1.5, 8), mat("#2C3138", { metalness: 0.5, roughness: 0.4 }), false);
+  const pole = new THREE.Mesh(cyl(0.025, 0.03, 1.5, 12), brushedMetal("#2c3138"));
   pole.position.y = 0.75;
-  const shade = new THREE.Mesh(cyl(0.16, 0.1, 0.12, 10), mat("#F3E2B8", { emissive: "#F3E2B8", emissiveIntensity: 0.35, roughness: 0.5, flat: false }), false);
+  const shade = new THREE.Mesh(cyl(0.16, 0.1, 0.12, 16), mat("#f3e2b8", { emissive: "#f3e2b8", emissiveIntensity: 1.4, roughness: 0.45 }));
   shade.position.y = 1.52;
   g.add(pole, shade);
   scene.add(g);
@@ -495,16 +509,21 @@ function addRug(scene, x, z, w, d, color) {
   scene.add(edge);
 }
 
-function block(scene, obstacles, x, y, z, w, h, d, color, solid) {
-  const wall = new THREE.Mesh(box(w, h, d), mat(color, { roughness: 0.86 }));
+function block(scene, obstacles, x, y, z, w, h, d, color, solid, cutaways, outside) {
+  const wallMat = plasterMaterial(Boolean(outside), outside ? "#f4efe8" : color);
+  const wall = new THREE.Mesh(box(w, h, d), wallMat);
   wall.position.set(x, y, z);
   wall.castShadow = h > 1;
   wall.receiveShadow = true;
   scene.add(wall);
   if (solid) obstacles.push({ x, z, hw: w / 2, hd: d / 2, pad: 0.02 });
-  const board = new THREE.Mesh(box(w + 0.02, 0.08, d + 0.02), mat("#6B5344", { roughness: 0.8 }));
+  const boardMat = trimMaterial(Boolean(outside));
+  const board = new THREE.Mesh(box(w + 0.02, 0.08, d + 0.02), boardMat);
   board.position.set(x, 0.04, z);
   scene.add(board);
+  if (outside) {
+    cutaways.push({ material: wallMat, outside, open: 1 }, { material: boardMat, outside, open: 1 });
+  }
 }
 
 function cssLabel(text, className, x, y, z) {
@@ -598,34 +617,165 @@ function piece(group, object, file, rank) {
 }
 
 function pawn(material) {
-  const g = new THREE.Group();
-  g.add(sized(cyl(0.03, 0.035, 0.05, 8), material, 0));
-  const head = sized(sph(0.028, 8, 6), material, 0.045);
-  g.add(head);
-  return g;
+  return turned(material, [[0.032, 0], [0.034, 0.012], [0.02, 0.02], [0.014, 0.045], [0.02, 0.058], [0.012, 0.072], [0.018, 0.086]]);
 }
 
 function rook(material) {
-  const g = new THREE.Group();
-  g.add(sized(cyl(0.035, 0.04, 0.08, 8), material, 0.01));
-  g.add(sized(box(0.06, 0.02, 0.06), material, 0.055));
-  return g;
+  return turned(material, [[0.036, 0], [0.038, 0.012], [0.026, 0.02], [0.024, 0.07], [0.034, 0.082], [0.03, 0.096]]);
 }
 
 function knight(material) {
   const g = new THREE.Group();
-  g.add(sized(box(0.04, 0.08, 0.035), material, 0.02));
-  const nose = sized(box(0.035, 0.03, 0.04), material, 0.05);
-  nose.position.z = 0.02;
-  g.add(nose);
+  g.add(turned(material, [[0.034, 0], [0.036, 0.01], [0.022, 0.018], [0.02, 0.04]]));
+  const neck = sized(cyl(0.016, 0.02, 0.04, 10), material, 0.05);
+  neck.rotation.x = -0.5;
+  const head = sized(sph(0.022, 12, 8), material, 0.07);
+  head.scale.set(0.8, 1.1, 1.3);
+  head.position.z = 0.02;
+  g.add(neck, head);
   return g;
 }
 
 function queen(material) {
-  const g = new THREE.Group();
-  g.add(sized(cyl(0.02, 0.04, 0.1, 8), material, 0.02));
-  g.add(sized(sph(0.03, 8, 6), material, 0.08));
-  return g;
+  return turned(material, [[0.036, 0], [0.038, 0.012], [0.016, 0.03], [0.022, 0.08], [0.012, 0.1], [0.02, 0.112], [0.008, 0.126]]);
+}
+
+function turned(material, points) {
+  const mesh = new THREE.Mesh(
+    new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 14),
+    material,
+  );
+  mesh.castShadow = true;
+  return mesh;
+}
+
+const plasterByTint = new Map();
+let sharedTrim = null;
+
+function plasterMaterial(fade, tint) {
+  if (!fade && plasterByTint.has(tint)) return plasterByTint.get(tint);
+  const material = new THREE.MeshStandardMaterial({
+    color: tint,
+    roughness: 0.92,
+    metalness: 0.02,
+    envMapIntensity: 0.25,
+    transparent: fade,
+    opacity: 1,
+    side: fade ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  applyMaps(material, plasterMaps(), fade ? 4 : 1.5, fade ? 1 : 1, 0.22);
+  if (!fade) plasterByTint.set(tint, material);
+  return material;
+}
+
+function trimMaterial(fade) {
+  if (!fade && sharedTrim) return sharedTrim;
+  const material = new THREE.MeshStandardMaterial({
+    color: "#ffffff",
+    roughness: 0.72,
+    metalness: 0.06,
+    transparent: fade,
+    opacity: 1,
+    side: fade ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  applyMaps(material, woodMaps("#6d4b34", "#4a3122", 3), 3, 1, 0.3);
+  if (!fade) sharedTrim = material;
+  return material;
+}
+
+function officeChair() {
+  const chair = new THREE.Group();
+  const cloth = fabric("#3d4c59");
+  const metal = brushedMetal("#8e969e");
+  const seat = new THREE.Mesh(rbox(0.4, 0.07, 0.4, 0.02, 2), cloth);
+  seat.position.y = 0.46;
+  seat.castShadow = true;
+  const back = new THREE.Mesh(rbox(0.38, 0.4, 0.055, 0.018, 2), cloth);
+  back.position.set(0, 0.74, 0.16);
+  back.rotation.x = -0.06;
+  back.castShadow = true;
+  const post = new THREE.Mesh(cyl(0.025, 0.028, 0.28, 10), metal);
+  post.position.y = 0.28;
+  for (let i = 0; i < 5; i += 1) {
+    const spoke = new THREE.Group();
+    spoke.rotation.y = (i / 5) * Math.PI * 2;
+    const bar = new THREE.Mesh(box(0.15, 0.015, 0.025), metal);
+    bar.position.set(0.07, 0.1, 0);
+    const wheel = new THREE.Mesh(cyl(0.022, 0.022, 0.016, 8), mat("#22262c", { roughness: 0.6 }));
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(0.15, 0.055, 0);
+    spoke.add(bar, wheel);
+    chair.add(spoke);
+  }
+  for (const x of [-0.2, 0.2]) {
+    const rest = new THREE.Mesh(rbox(0.04, 0.04, 0.18, 0.01, 1), mat("#2c343c", { roughness: 0.55, metalness: 0.2 }));
+    rest.position.set(x, 0.56, 0.02);
+    chair.add(rest);
+  }
+  chair.add(seat, back, post);
+  return chair;
+}
+
+let keyboardMap = null;
+
+function keyboardTexture() {
+  if (keyboardMap) return keyboardMap;
+  keyboardMap = paintTexture(256, 96, (ctx, w, h) => {
+    ctx.fillStyle = "#2a3038";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#d5dbe3";
+    for (let row = 0; row < 4; row += 1) {
+      const count = row === 3 ? 8 : 12;
+      for (let col = 0; col < count; col += 1) {
+        ctx.fillRect(10 + col * 20 + (row === 3 ? 16 : 0), 10 + row * 20, 14, 12);
+      }
+    }
+  });
+  return keyboardMap;
+}
+
+function addWhiteboard(scene) {
+  const board = new THREE.Group();
+  board.position.set(16.4, 1.32, 0.62);
+  const frame = new THREE.Mesh(rbox(1.7, 0.95, 0.04, 0.01, 1), brushedMetal("#d5d8dc"));
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.52, 0.78),
+    new THREE.MeshStandardMaterial({ map: boardTexture(), roughness: 0.4, metalness: 0.02, side: THREE.DoubleSide }),
+  );
+  face.position.z = 0.024;
+  const tray = new THREE.Mesh(box(1.5, 0.03, 0.06), mat("#e8e4dc", { roughness: 0.7 }));
+  tray.position.set(0, -0.46, 0.04);
+  board.add(frame, face, tray);
+  scene.add(board);
+}
+
+function boardTexture() {
+  return paintTexture(320, 180, (ctx, w, h) => {
+    ctx.fillStyle = "#f7f8f6";
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "#2f6f9f";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(28, 36, 90, 50);
+    ctx.beginPath();
+    ctx.moveTo(150, 120);
+    ctx.lineTo(210, 50);
+    ctx.lineTo(270, 90);
+    ctx.strokeStyle = "#c4554a";
+    ctx.stroke();
+    ctx.fillStyle = "#1f8a4c";
+    ctx.fillRect(40, 110, 70, 8);
+  });
+}
+
+function addGlassPartition(scene) {
+  const pane = new THREE.Mesh(box(0.03, 1.35, 1.45), glassMaterial({ transmission: 0.9, thickness: 0.12 }));
+  pane.position.set(7.16, 1.4, 5.45);
+  const metal = brushedMetal("#cfd4da");
+  const top = new THREE.Mesh(box(0.05, 0.04, 1.55), metal);
+  top.position.set(7.16, 2.08, 5.45);
+  const mid = new THREE.Mesh(box(0.04, 1.35, 0.03), metal);
+  mid.position.set(7.16, 1.4, 5.45);
+  scene.add(pane, top, mid);
 }
 
 function sized(geometry, material, y) {
