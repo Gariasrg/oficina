@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { AUTO_SLOTS, DOOR, ROOMS, SOFA_SPOTS, TABLES, WATCH_SPOTS, facingVector } from "./layout.js";
+import { addDecor } from "./decor.js";
 import { basic, box, cyl, mat, paintTexture, sph, woodTexture } from "./materials.js";
 
 export function resolveDesks(bots) {
@@ -103,6 +104,7 @@ export function createRoom(scene, bots) {
   addLamp(scene, 7.2, 12.9);
   addLamp(scene, 16.5, 12.7);
   addWatchStools(scene);
+  addDecor(scene, obstacles, dynamics);
 
   anchors.push({ x: DOOR.x + 0.55, z: (DOOR.z0 + DOOR.z1) / 2 });
   anchors.push({ x: DOOR.x - 0.7, z: (DOOR.z0 + DOOR.z1) / 2 });
